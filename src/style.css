@@ -123,3 +123,8 @@ nav button:hover, nav button:focus-visible, .row button:hover { background: #ead
 }
 #tip.on { opacity: 1; transform: translate(-50%, 0); }
 @media (pointer: coarse) { #tip { bottom: auto; top: calc(6vh + 64px); } }
+
+.stamrow { display: flex; gap: 8px; align-items: center; }
+.pr { font-size: 12px; letter-spacing: .12em; font-variant: small-caps; color: #f2e6c8; text-shadow: 0 0 6px rgba(255,240,200,.7); transition: opacity .2s; }
+.pr.off { opacity: .25; text-shadow: none; text-decoration: line-through; }
+#hud.pistol .pr { visibility: hidden; }

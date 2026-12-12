@@ -10,7 +10,8 @@ const BRASS = 0x6a5530;
 export const BAND_NAMES = ['bas', 'milieu', 'haut'];
 
 // Endurance : la défense l'use, l'attaque la rend.
-export const STAMINA = { max: 100, parry: 25, block: 18, attack: 12, parryOk: 10, perfect: 25 };
+export const STAMINA = { max: 100, parry: 25, block: 18, attack: 12, parryOk: 10, perfect: 25, retreat: 40, rearm: 0.6 };
+// Une seule parade en réserve : on la retrouve en attaquant ou en rompant (reculant) de `rearm` mètres.
 
 // Timings (secondes)
 export const T = {
@@ -100,6 +101,20 @@ function makeHead(look) {
 
 const GOLD = 0x8a6a28;
 
+/** Articulation arrondie (coude, genou, hanche) : un petit cylindre de demi-voxels
+ * centré sur le pivot, qui comble l'angle quand le membre se plie. */
+function addJoint(part, color, r = 2.3, cx = 0) {
+  const v = new Vox();
+  const n = Math.ceil(r) + 1;
+  for (let i = -n; i < n; i++)
+    for (let j = -n; j < n; j++)
+      if ((i + 0.5 - cx) ** 2 + (j + 0.5) ** 2 <= r * r) for (let k = -2; k < 2; k++) v.set(i, j, k, color);
+  const mesh = new THREE.Mesh(new Part('joint', v.list, { size: H }).mesh.geometry, MAT.body);
+  part.pivot.add(mesh);
+  part.extra.push(mesh);
+  return mesh;
+}
+
 function buildBody(accent, weapon, look = {}) {
   const root = new THREE.Group();
   const hips = new THREE.Group();
@@ -176,7 +191,9 @@ function buildBody(accent, weapon, look = {}) {
     t.box(-1, -7, -1, 2, 7, 2, SIL);
     t.box(-1, -8, -1, 4, 1, 2, SIL); // bottine
     t.set(3, -8, -1, SIL);
-    mk(`leg${side}_l`, t, u.pivot, [0, -7 * V, 0]);
+    const l = mk(`leg${side}_l`, t, u.pivot, [0, -7 * V, 0]);
+    addJoint(l, SIL, 2.4); // genou
+    addJoint(u, SIL, thick ? 3 : 2.5, thick ? 1 : 0); // hanche
   };
   leg('F', 1.2 * V);
   leg('B', -1.2 * V);
@@ -191,6 +208,8 @@ function buildBody(accent, weapon, look = {}) {
     t.box(-1, -4, -1, 2, 4, 2, look.tails === false ? SIL : SIL2);
     if (look.tails !== false) t.box(-1, -4, -1, 2, 1, 2, 0xd8cdb4); // manchette
     const l = mk(`arm${side}_l`, t, u.pivot, [0, -5 * V, 0]);
+    addJoint(l, look.tails === false ? SIL : SIL2, 2.2); // coude
+    addJoint(u, SIL2, 2.4); // épaule
     t = new Vox();
     t.box(-1, -2, -1, 2, 2, 2, SIL);
     return mk(`hand${side}`, t, l.pivot, [0, -4 * V, 0]);
@@ -270,6 +289,8 @@ export class Fighter {
     this.walkPhase = 0;
     this.stepAcc = 0;
     this.stamina = STAMINA.max;
+    this.parryReady = true;
+    this.backDist = 0;
     this.riposte = 0;
     this.fast = false;
     this.knock = 0;
@@ -371,6 +392,18 @@ export class Fighter {
     const target = dir * speed * (back ? 0.8 : 1);
     this.vx = lerp(this.vx, target, 1 - Math.exp(-14 * dt));
     this.x += this.vx * dt;
+    // rompre : reculer rend le souffle et, après quelques pas, la parade
+    if (this.weapon === 'sword' && this.vx * this.facing < -0.3) {
+      const d = Math.abs(this.vx) * dt;
+      this.addStamina(STAMINA.retreat * d);
+      if (!this.parryReady) {
+        this.backDist += d;
+        if (this.backDist >= STAMINA.rearm) {
+          this.parryReady = true;
+          this.game.emit('rearmed', this);
+        }
+      }
+    }
     if (Math.abs(this.vx) > 0.2) {
       this.walkPhase += dt * Math.abs(this.vx) * 6.5 * (back ? -1 : 1) * Math.sign(this.vx) * this.facing;
       this.stepAcc += dt * Math.abs(this.vx);
@@ -394,10 +427,14 @@ export class Fighter {
           this.fast = fast;
           this.riposte = 0;
           this.addStamina(STAMINA.attack);
+          this.parryReady = true;
           sfx.swish();
         } else if (inp.parry && this.armed) {
-          if (this.stamina >= STAMINA.parry) {
+          if (!this.parryReady) this.game.emit('noparry', this);
+          else if (this.stamina >= STAMINA.parry) {
             this.addStamina(-STAMINA.parry);
+            this.parryReady = false;
+            this.backDist = 0;
             this.setState('parry');
             sfx.swish();
           } else this.game.emit('exhausted', this);

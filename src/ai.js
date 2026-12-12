@@ -71,7 +71,7 @@ export class AIController {
       if (dist < reach + 0.5) {
         const r = Math.random();
         const delay = p.reaction * (0.5 + Math.random() * 0.7);
-        if (r < p.parry && me.stamina >= 25) this.later(delay, (o) => (o.parry = true));
+        if (r < p.parry && me.parryReady && me.stamina >= 25) this.later(delay, (o) => (o.parry = true));
         else if (r < p.parry + p.block) {
           this.wantStance = op.stance;
           this.stanceStep = Math.max(0, delay - 0.05);
@@ -84,7 +84,8 @@ export class AIController {
     if (this.timer <= 0) {
       this.timer = p.think * (0.6 + Math.random() * 0.8);
       const r = Math.random();
-      if (me.stamina < 40 && dist < reach + 0.6) this.plan = 'strike'; // reprendre son souffle en attaquant
+      if (!me.parryReady && r < 0.45) this.plan = 'retreat'; // rompre pour retrouver sa parade
+      else if (me.stamina < 40 && dist < reach + 0.6) this.plan = 'strike'; // reprendre son souffle en attaquant
       else if (dist > reach + 0.4) this.plan = r < 0.8 ? 'approach' : 'hold';
       else if (dist < 0.9) this.plan = r < 0.6 ? 'retreat' : 'strike';
       else this.plan = r < p.aggr ? 'strike' : r < p.aggr + p.retreat ? 'retreat' : 'feint';

@@ -26,8 +26,10 @@ npm run preview
   à la même hauteur ; sinon une seule touche tue. Poser sa lame sur celle de l'autre au contact
   le désarme ; parade, parade parfaite (désarme), épée qui se plante dans la boue et qu'on ramasse,
   coups de poing quand on est désarmé.
-- **Souffle (endurance)** : parer (−25) et bloquer un coup (−18) l'usent, attaquer le rend (+12),
-  une parade réussie aussi. À bout de souffle, on ne peut plus parer et la garde cède : il faut attaquer.
+- **Souffle (endurance)** : parer (−25) et bloquer un coup (−18) l'usent ; attaquer (+12) ou
+  rompre (reculer, +40 par mètre) le rendent. À bout de souffle, la garde cède.
+- **Une seule parade** en réserve : elle se recharge en attaquant ou en rompant de 0,6 m
+  (le mot « parade » sous la barre de souffle s'éteint quand elle est utilisée).
 - **Parade-riposte** : l'attaque adverse s'annonce par un éclat sur la lame (≈0,2 s d'armé).
   Parer à cet instant déséquilibre l'attaquant et ouvre une riposte qui part sans armer.
 - **Conseils contextuels** pendant les premiers duels (bloqué, attaque entrante, riposte, souffle…),
@@ -46,7 +48,7 @@ npm run preview
 - **Silhouettes par adversaire** : colonel corpulent à monocle, épaulettes et moustache en guidon ;
   industriel ventru en chapeau melon ; docker trapu, casquette et barbe ; poète filiforme en
   tuyau de poêle, cheveux longs et écharpe ; maître d'armes en bicorne et cape. Hauts-de-forme
-  cylindriques en demi-voxels.
+  cylindriques en demi-voxels, coudes, genoux, épaules et hanches arrondis.
 - **Direction artistique** : silhouettes noires en contre-jour, seuls l'acier et le sang
   accrochent la lumière ; ciel crépusculaire, trois plans de silhouettes générés (cathédrale,
   pont basculant, usines en dents de scie, gazomètres, grues, cheminées qui fument),

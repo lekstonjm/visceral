@@ -204,9 +204,10 @@ const TIPS = {
   blocked: () => `Bloqué : il garde à votre hauteur. Changez de ligne (${K.height}) avant d'attaquer.`,
   incoming: () => `L'éclat sur sa lame : il attaque ! Parez maintenant (${K.parry}).`,
   parried: () => `Parade réussie ! Ripostez tout de suite (${K.attack}) : la riposte part sans prévenir.`,
-  tired: () => `Souffle court : parer et bloquer épuisent, attaquer vous rend des forces.`,
+  tired: () => `Souffle court : parer et bloquer épuisent ; attaquer ou reculer vous rend des forces.`,
   guardbreak: () => `Garde brisée : plus assez de souffle pour bloquer. Attaquez pour le reprendre.`,
-  exhausted: () => `Trop essoufflé pour parer. Attaquez !`,
+  exhausted: () => `Trop essoufflé pour parer. Attaquez ou rompez (reculez) pour reprendre haleine.`,
+  noparry: () => `Une seule parade : retrouvez-la en attaquant (${K.attack}) ou en rompant de quelques pas (${isTouch ? '◀ ▶' : 'Q / D'} vers l'arrière).`,
   disarmed: () => `Désarmé ! Marchez sur votre épée pour la ramasser.`,
   pistol: () => `Choisissez votre cible (${K.height}). Au signal, comptez de tête et tirez (${K.fire}) quand le temps annoncé est écoulé.`,
 };
@@ -233,6 +234,7 @@ game.on('blocked', (a) => { if (isPlayer(a)) tip('blocked'); });
 game.on('parried', (b) => { if (isPlayer(b)) tip('parried', false, true); });
 game.on('guardbreak', (b) => { callout('Garde brisée', '', true, 0.9); if (isPlayer(b)) tip('guardbreak', true); });
 game.on('exhausted', (f) => { if (isPlayer(f)) tip('exhausted'); });
+game.on('noparry', (f) => { if (isPlayer(f)) tip('noparry', false, true); });
 game.on('disarmed', (f) => { if (isPlayer(f)) tip('disarmed'); });
 
 game.on('hit', (killer, victim, h) => {
@@ -357,6 +359,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 // ------------------------------------------------------------ HUD : garde et souffle
 const guardEls = [$('g1'), $('g2')].map((g) => [...g.children].reverse()); // bas, milieu, haut
 const stamEls = [$('st1'), $('st2')];
+const prEls = [$('pr1'), $('pr2')];
 function updateHud() {
   const fs = game.fighters;
   if (!fs || !fs.length) return;
@@ -366,6 +369,7 @@ function updateHud() {
     const st = f.stamina ?? 100;
     stamEls[i].style.width = st + '%';
     stamEls[i].classList.toggle('low', st < 30);
+    prEls[i].classList.toggle('off', !f.parryReady);
     if (i === 0 && st < 30 && !f.dead && game.cfg?.weapon === 'sword') tip('tired');
   });
 }
