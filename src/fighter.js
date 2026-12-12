@@ -9,9 +9,12 @@ const BRASS = 0x6a5530;
 
 export const BAND_NAMES = ['bas', 'milieu', 'haut'];
 
+// Endurance : la défense l'use, l'attaque la rend.
+export const STAMINA = { max: 100, parry: 25, block: 18, attack: 12, parryOk: 10, perfect: 25 };
+
 // Timings (secondes)
 export const T = {
-  sword: { wind: 0.09, act: 0.11, rec: 0.27, parry: 0.42, parryWin: 0.2, perfect: 0.09, stagger: 0.6, recoil: 0.28 },
+  sword: { wind: 0.22, fastWind: 0.05, act: 0.11, rec: 0.27, parry: 0.42, parryWin: 0.26, perfect: 0.1, stagger: 0.7, recoil: 0.28, riposte: 0.75 },
   pistol: { aim: 0.5, reload: 1.9, dodge: 0.46, dodgeCd: 1.0, recoil: 0.25 },
 };
 
@@ -266,6 +269,9 @@ export class Fighter {
     this.stanceChanged = false;
     this.walkPhase = 0;
     this.stepAcc = 0;
+    this.stamina = STAMINA.max;
+    this.riposte = 0;
+    this.fast = false;
     this.knock = 0;
     this.aimBand = 1;
     this.deathT = 0;
@@ -304,9 +310,18 @@ export class Fighter {
   phase() {
     if (this.state !== 'attack') return null;
     const k = this.T;
-    if (this.t < k.wind) return 'wind';
-    if (this.t < k.wind + k.act) return 'active';
+    const w = this.windT;
+    if (this.t < w) return 'wind';
+    if (this.t < w + k.act) return 'active';
     return 'rec';
+  }
+
+  get windT() {
+    return this.fast ? this.T.fastWind : this.T.wind;
+  }
+
+  addStamina(n) {
+    this.stamina = Math.max(0, Math.min(STAMINA.max, this.stamina + n));
   }
 
   canAct() {
@@ -368,22 +383,31 @@ export class Fighter {
 
   updateSword(dt, inp) {
     const k = this.T;
+    if (this.riposte > 0) this.riposte -= dt;
     switch (this.state) {
       case 'idle':
         this.move(dt, inp.move, this.injuries.includes('leg') ? 1.4 : 2.5);
         if (inp.attack) {
+          // une riposte part sans armer le bras
+          const fast = this.riposte > 0;
           this.setState('attack');
+          this.fast = fast;
+          this.riposte = 0;
+          this.addStamina(STAMINA.attack);
           sfx.swish();
         } else if (inp.parry && this.armed) {
-          this.setState('parry');
-          sfx.swish();
+          if (this.stamina >= STAMINA.parry) {
+            this.addStamina(-STAMINA.parry);
+            this.setState('parry');
+            sfx.swish();
+          } else this.game.emit('exhausted', this);
         }
         break;
       case 'attack': {
         const ph = this.phase();
         this.move(dt, 0, 0);
         if (ph === 'active') this.x += this.facing * 2.2 * dt;
-        if (this.t > k.wind + k.act + k.rec) this.setState('idle');
+        if (this.t > this.windT + k.act + k.rec) this.setState('idle');
         break;
       }
       case 'parry':
@@ -442,9 +466,10 @@ export class Fighter {
       const k = this.T;
       if (this.state === 'attack') {
         let L;
-        if (this.t < k.wind) L = -0.35 * (this.t / k.wind);
-        else if (this.t < k.wind + k.act) L = 1;
-        else L = 1 - (this.t - k.wind - k.act) / k.rec;
+        const w = this.windT;
+        if (this.t < w) L = -0.45 * (this.t / w);
+        else if (this.t < w + k.act) L = 1;
+        else L = 1 - (this.t - w - k.act) / k.rec;
         const Lp = Math.max(0, L);
         tg.gx += (this.armed ? 0.45 : 0.35) * L;
         tg.hx = 0.2 * Lp;

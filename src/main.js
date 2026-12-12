@@ -178,11 +178,15 @@ game.on('round', (n) => {
   callout(w === 'sword' ? 'En garde' : 'Armez', `Manche ${n}`, false, 1.4);
   renderPips(game.score, game.cfg.rounds);
 });
-game.on('fight', () => callout('Allez !', '', false, 0.7));
+game.on('fight', () => {
+  callout('Allez !', '', false, 0.7);
+  if (game.round === 1) setTimeout(() => tip('start'), 700);
+});
 game.on('announce', (target) =>
   callout(fmt(target).replace(' s', ' secondes'), 'Les témoins fixent le temps. Au signal, comptez de tête — puis tirez.', false, 2.5),
 );
 game.on('count', () => callout('Comptez', '', false, 0.5));
+game.on('announce', () => { if (game.round === 1) tip('pistol'); });
 game.on('pistolResult', (pd, winner) => {
   const [a, b] = game.fighters;
   pistolSummary = `Attendu ${fmt(pd.target)} — ${a.name} ${fmt(pd.presses[0])} · ${b.name} ${fmt(pd.presses[1])}`;
@@ -190,6 +194,47 @@ game.on('pistolResult', (pd, winner) => {
   else callout(fmt(pd.target), pistolSummary, false, 2);
 });
 game.on('callout', (t) => callout(t, '', false, 0.8));
+
+// ------------------------------------------------------------ conseils contextuels
+const K = isTouch
+  ? { move: '◀ ▶', height: '▲ ▼', attack: 'Fendre', parry: 'Parer', fire: 'Feu' }
+  : { move: 'Q / D', height: 'Z / S', attack: 'J', parry: 'K', fire: 'J' };
+const TIPS = {
+  start: () => `Avancez (${K.move}). Deux lames à la même hauteur se bloquent : changez de hauteur (${K.height}) pour trouver l'ouverture, puis fendez (${K.attack}).`,
+  blocked: () => `Bloqué : il garde à votre hauteur. Changez de ligne (${K.height}) avant d'attaquer.`,
+  incoming: () => `L'éclat sur sa lame : il attaque ! Parez maintenant (${K.parry}).`,
+  parried: () => `Parade réussie ! Ripostez tout de suite (${K.attack}) : la riposte part sans prévenir.`,
+  tired: () => `Souffle court : parer et bloquer épuisent, attaquer vous rend des forces.`,
+  guardbreak: () => `Garde brisée : plus assez de souffle pour bloquer. Attaquez pour le reprendre.`,
+  exhausted: () => `Trop essoufflé pour parer. Attaquez !`,
+  disarmed: () => `Désarmé ! Marchez sur votre épée pour la ramasser.`,
+  pistol: () => `Choisissez votre cible (${K.height}). Au signal, comptez de tête et tirez (${K.fire}) quand le temps annoncé est écoulé.`,
+};
+const TIP_KEY = 'reparations.tips';
+const tipSeen = JSON.parse(localStorage.getItem(TIP_KEY) || '{}');
+let tipBusy = 0;
+let tipTimer = 0;
+function tip(key, force = false, urgent = false) {
+  if (!session || session.type === 'versus') return;
+  if (!force && (tipSeen[key] || 0) >= 3) return;
+  if (performance.now() < tipBusy && !force && !urgent) return;
+  tipSeen[key] = (tipSeen[key] || 0) + 1;
+  localStorage.setItem(TIP_KEY, JSON.stringify(tipSeen));
+  const el = $('tip');
+  el.textContent = TIPS[key]();
+  el.classList.add('on');
+  tipBusy = performance.now() + 2600;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => el.classList.remove('on'), 4200);
+}
+const isPlayer = (f) => session?.type !== 'versus' && f === game.fighters[0];
+game.on('incoming', (f) => { if (!isPlayer(f)) tip('incoming', false, true); });
+game.on('blocked', (a) => { if (isPlayer(a)) tip('blocked'); });
+game.on('parried', (b) => { if (isPlayer(b)) tip('parried', false, true); });
+game.on('guardbreak', (b) => { callout('Garde brisée', '', true, 0.9); if (isPlayer(b)) tip('guardbreak', true); });
+game.on('exhausted', (f) => { if (isPlayer(f)) tip('exhausted'); });
+game.on('disarmed', (f) => { if (isPlayer(f)) tip('disarmed'); });
+
 game.on('hit', (killer, victim, h) => {
   const word = h.fatal ? KILL_WORDS[h.cause][h.band] : MAIM_WORDS[h.cause][h.limb];
   const sub = h.cause === 'pistol' && pistolSummary ? pistolSummary : h.fatal ? `${killer.name} l'emporte` : `${victim.name} tient encore debout… presque`;
@@ -309,6 +354,22 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
+// ------------------------------------------------------------ HUD : garde et souffle
+const guardEls = [$('g1'), $('g2')].map((g) => [...g.children].reverse()); // bas, milieu, haut
+const stamEls = [$('st1'), $('st2')];
+function updateHud() {
+  const fs = game.fighters;
+  if (!fs || !fs.length) return;
+  $('hud').classList.toggle('pistol', game.cfg?.weapon === 'pistol');
+  fs.forEach((f, i) => {
+    guardEls[i].forEach((el, k) => el.classList.toggle('on', !f.dead && f.stance === k));
+    const st = f.stamina ?? 100;
+    stamEls[i].style.width = st + '%';
+    stamEls[i].classList.toggle('low', st < 30);
+    if (i === 0 && st < 30 && !f.dead && game.cfg?.weapon === 'sword') tip('tired');
+  });
+}
+
 // ------------------------------------------------------------ boucle
 let last = performance.now();
 let frame = 0;
@@ -320,6 +381,7 @@ function loop(now) {
     openLetter(Math.min(progress(), LETTERS.length - 1));
   }
   game.update(dt);
+  updateHud();
   game.render();
   endFrame();
   if (frame++ % 3 === 0) drawGrain();

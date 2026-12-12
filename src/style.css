@@ -102,3 +102,24 @@ nav button:hover, nav button:focus-visible, .row button:hover { background: #ead
   #rotate .phone { width: 54px; height: 92px; border: 3px solid #ead9b8; border-radius: 10px; animation: turn 2s ease-in-out infinite; }
 }
 @keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* --- garde, souffle, conseils */
+.side .col { display: flex; flex-direction: column; gap: 6px; }
+.side .line { display: flex; gap: 14px; align-items: center; }
+.side.right .col { align-items: flex-end; }
+.stam { width: clamp(120px, 18vw, 220px); height: 7px; background: rgba(10,4,3,.6); border: 1px solid rgba(234,217,184,.5); }
+.stam b { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #d8c9a4, #f2e6c8); transition: width .15s, background .2s; }
+.side.right .stam b { margin-left: auto; }
+.stam b.low { background: #b31010; animation: pulse .5s infinite alternate; }
+@keyframes pulse { to { opacity: .45; } }
+.guard { display: flex; flex-direction: column; gap: 3px; }
+.guard i { width: 9px; height: 9px; border: 1.5px solid rgba(234,217,184,.7); transform: rotate(45deg); }
+.guard i.on { background: #f2e6c8; border-color: #fff; box-shadow: 0 0 6px #fff8; }
+#hud.pistol .stam { visibility: hidden; }
+#tip {
+  position: absolute; left: 50%; bottom: calc(6vh + 34px); transform: translate(-50%, 10px); max-width: min(640px, 86vw);
+  padding: 10px 18px; background: rgba(236,222,190,.94); color: #2b1a10; font-size: clamp(14px, 1.8vw, 18px); font-style: italic; text-align: center;
+  box-shadow: 0 8px 30px rgba(0,0,0,.5); opacity: 0; transition: opacity .3s, transform .3s; border-left: 4px solid #8a0e0a;
+}
+#tip.on { opacity: 1; transform: translate(-50%, 0); }
+@media (pointer: coarse) { #tip { bottom: auto; top: calc(6vh + 64px); } }

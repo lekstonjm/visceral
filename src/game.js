@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildWorld } from './scene.js';
 import { Gore, bloodColor } from './gore.js';
-import { Fighter, T } from './fighter.js';
+import { Fighter, T, STAMINA } from './fighter.js';
 import { sfx } from './audio.js';
 import { BULLET_SPEED } from './ai.js';
 import { V } from './voxel.js';
@@ -171,6 +171,7 @@ export class Game {
         this.resolveSword(b, a);
       }
       this.updatePickups(dt);
+      this.updateGlint();
       this.updateBullets(dt);
 
       if (this.mode === 'end') {
@@ -188,7 +189,7 @@ export class Game {
     for (const f of [a, b]) f.x = THREE.MathUtils.clamp(f.x, -lim, lim);
     if (a.dead || b.dead) return;
     const bladeLock = this.cfg.weapon === 'sword' && a.armed && b.armed && a.stance === b.stance;
-    const min = bladeLock ? 1.25 : 0.5;
+    const min = bladeLock ? 1.25 : 0.72;
     const dx = b.x - a.x;
     const dist = Math.abs(dx);
     if (dist < min) {
@@ -239,6 +240,7 @@ export class Game {
     });
     this.shake(0.15);
     this.hitstop = 0.06;
+    this.emit('disarmed', f);
   }
 
   updatePickups(dt) {
@@ -305,9 +307,12 @@ export class Game {
       if (perfect && a.armed) {
         this.disarm(a, b.facing);
         this.emit('callout', 'Parade parfaite !');
-      } else this.emit('callout', 'Parade');
-      a.stagger(-dirX, 3);
+      } else this.emit('callout', 'Parade — ripostez !');
+      a.stagger(-dirX, 2.2);
       b.setState('idle');
+      b.addStamina(perfect ? STAMINA.perfect : STAMINA.parryOk);
+      b.riposte = k.riposte;
+      this.emit('parried', b, a);
       return;
     }
     // choc des lames
@@ -322,11 +327,20 @@ export class Game {
     }
     // garde à la même hauteur
     if (b.armed && a.armed && b.stance === a.stance && b.state !== 'stagger' && !(b.state === 'attack' && b.phase() === 'rec')) {
-      sfx.clang(0.8);
-      this.sparksBetween(a, b, 14);
-      a.setState('recoil');
-      a.knock = -dirX * 2.5;
-      return;
+      if (b.stamina >= STAMINA.block) {
+        b.addStamina(-STAMINA.block);
+        sfx.clang(0.8);
+        this.sparksBetween(a, b, 14);
+        a.setState('recoil');
+        a.knock = -dirX * 2.5;
+        b.knock = dirX * 1.2;
+        this.emit('blocked', a, b);
+        return;
+      }
+      // à bout de souffle, le poignet cède
+      sfx.clang(0.5);
+      this.sparksBetween(a, b, 8);
+      this.emit('guardbreak', b);
     }
     if (!a.armed) {
       // coup de poing : ça sonne, ça ne tue pas
@@ -495,6 +509,25 @@ export class Game {
       }
     }
     this.bullets = this.bullets.filter((b) => !b.done);
+  }
+
+  /** l'éclat sur la lame trahit l'attaque qui se prépare */
+  updateGlint() {
+    for (const g of this.fighters) if (g.state !== 'attack') g.announced = false;
+    const f = this.fighters.find((f) => !f.dead && f.state === 'attack' && f.armed && f.phase() === 'wind' && !f.fast);
+    if (!f) {
+      this.glint.visible = false;
+      return;
+    }
+    if (!f.announced) {
+      f.announced = true;
+      this.emit('incoming', f);
+    }
+    f.bladeTip(this.glint.position);
+    this.glint.position.z += 0.1;
+    this.glint.visible = true;
+    const s = 0.35 + Math.abs(Math.sin(this.time * 40)) * 0.35;
+    this.glint.scale.set(s, s, 1);
   }
 
   updateFlashes(dt) {

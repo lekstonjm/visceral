@@ -26,6 +26,12 @@ npm run preview
   à la même hauteur ; sinon une seule touche tue. Poser sa lame sur celle de l'autre au contact
   le désarme ; parade, parade parfaite (désarme), épée qui se plante dans la boue et qu'on ramasse,
   coups de poing quand on est désarmé.
+- **Souffle (endurance)** : parer (−25) et bloquer un coup (−18) l'usent, attaquer le rend (+12),
+  une parade réussie aussi. À bout de souffle, on ne peut plus parer et la garde cède : il faut attaquer.
+- **Parade-riposte** : l'attaque adverse s'annonce par un éclat sur la lame (≈0,2 s d'armé).
+  Parer à cet instant déséquilibre l'attaquant et ouvre une riposte qui part sans armer.
+- **Conseils contextuels** pendant les premiers duels (bloqué, attaque entrante, riposte, souffle…),
+  indicateur de hauteur de garde et barre de souffle sous chaque nom.
 - **Pistolets : duel au temps** — les témoins annoncent une durée, puis donnent le signal.
   Pas d'horloge : chacun compte de tête (un cœur qui bat de travers brouille le compte) et tire
   quand il estime le temps écoulé. Le plus proche du temps annoncé tire juste, l'autre manque.
