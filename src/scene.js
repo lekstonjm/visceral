@@ -423,16 +423,17 @@ export function buildWorld(renderer) {
   // témoins, médecin, calèche
   const witnesses = [];
   const wDefs = [
-    { kind: 'top', x: -6.2, z: -9, f: 1 },
-    { kind: 'umbrella', x: -7.4, z: -10, f: 1 },
-    { kind: 'doctor', x: 6.4, z: -9.5, f: -1, accent: 0x4a2418 },
-    { kind: 'top', x: 7.6, z: -8.6, f: -1 },
+    // edge : position relative au bord de l'image (1 = pile sur le bord)
+    { kind: 'top', x: -6.2, z: -6.5, f: 1, edge: 0.8 },
+    { kind: 'umbrella', x: -7.4, z: -7.5, f: 1, edge: 0.93 },
+    { kind: 'doctor', x: 6.4, z: -7, f: -1, accent: 0x4a2418, edge: 0.82 },
+    { kind: 'top', x: 7.6, z: -6.2, f: -1, edge: 0.94 },
   ];
   for (const d of wDefs) {
     const m = makeWitness(d.kind, d.accent);
     m.position.set(d.x, 0, d.z);
     m.rotation.y = d.f > 0 ? 0 : Math.PI;
-    m.userData = { base: d.x, phase: Math.random() * 6, f: d.f, recoil: 0 };
+    m.userData = { base: d.x, phase: Math.random() * 6, f: d.f, recoil: 0, edge: d.edge };
     scene.add(m);
     witnesses.push(m);
   }
@@ -526,5 +527,15 @@ export function buildWorld(renderer) {
     for (const w of witnesses) w.userData.recoil = 1;
   }
 
-  return { scene, camera, update, startle };
+  /** Range les témoins sur les bords de l'image pour un cadrage donné (caméra centrée en camX, à camZ). */
+  function placeWitnesses(camX, camZ) {
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    for (const w of witnesses) {
+      const half = (camZ - w.position.z) * t;
+      w.userData.base = camX - w.userData.f * half * w.userData.edge;
+      w.position.x = w.userData.base;
+    }
+  }
+
+  return { scene, camera, update, startle, placeWitnesses };
 }

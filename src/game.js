@@ -19,6 +19,7 @@ export class Game {
     this.scene = world.scene;
     this.camera = world.camera;
     this.world = world;
+    this.fighters = [];
     this.gore = new Gore(this.scene);
     this.time = 0;
     this.timeScale = 1;
@@ -37,6 +38,7 @@ export class Game {
     this.events = {}; // callbacks UI
     addEventListener('resize', () => this.resize());
     this.resize();
+    this.frameWitnesses();
 
     const bulletGeo = new THREE.BoxGeometry(0.22, 0.025, 0.025);
     this.bulletMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0 });
@@ -64,6 +66,18 @@ export class Game {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(innerWidth, innerHeight);
+    this.frameWitnesses();
+  }
+
+  /** témoins au bord du cadre attendu en début de manche (ou du plan d'ensemble au menu) */
+  frameWitnesses() {
+    if (!this.world) return;
+    let camZ = 9;
+    if (this.cfg && this.fighters.length) {
+      const dist = Math.abs(this.fighters[0].x - this.fighters[1].x);
+      camZ = THREE.MathUtils.clamp(dist * 1.05 + 6, 8.2, 16);
+    }
+    this.world.placeWitnesses(0, camZ);
   }
 
   on(name, fn) {
@@ -100,6 +114,7 @@ export class Game {
     const d = this.cfg.weapon === 'sword' ? 2.3 : 4.2;
     this.fighters[0].reset(-d, 1);
     this.fighters[1].reset(d, -1);
+    this.frameWitnesses();
     this.mode = 'intro';
     this.modeT = 0;
     this.focus = null;
