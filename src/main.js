@@ -5,7 +5,14 @@ import { initAudio } from './audio.js';
 import { LETTERS, HERO, EPITAPHS } from './letters.js';
 
 const $ = (id) => document.getElementById(id);
-const game = new Game($('view'));
+let game;
+try {
+  game = new Game($('view'));
+} catch (err) {
+  window.__report?.('Impossible de démarrer le rendu 3D : ' + (err?.message || err));
+  // un jeu « vide » pour que le menu reste utilisable
+  game = { on() {}, update() {}, render() {}, startDuel() {}, fighters: [], gore: { clearAll() {} }, score: [0, 0], cfg: { rounds: 2 } };
+}
 window.__game = game; // debug
 
 const SAVE_KEY = 'reparations.progress';

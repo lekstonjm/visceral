@@ -89,3 +89,6 @@ nav button:hover, nav button:focus-visible, .row button:hover { background: #ead
   .paper .body { font-size: 15px; }
   .title-card .tag { margin-bottom: 1em; }
 }
+
+#bootError { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 99; margin: 0; padding: 10px; background: rgba(60,0,0,.92); color: #ffd9c8; font: 12px/1.4 monospace; white-space: pre-wrap; border: 1px solid #c33; }
+#bootError:empty { display: none; }
