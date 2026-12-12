@@ -37,6 +37,10 @@ npm run preview
   par voxel), jambe tranchée, tête qui explose au pistolet. Jets de sang pulsés depuis les
   moignons, morceaux qui rebondissent et saignent, flaques persistantes d'une manche à l'autre,
   acharnement possible sur le cadavre. Hitstop, ralenti et zoom sur chaque mise à mort.
+- **Silhouettes par adversaire** : colonel corpulent à monocle, épaulettes et moustache en guidon ;
+  industriel ventru en chapeau melon ; docker trapu, casquette et barbe ; poète filiforme en
+  tuyau de poêle, cheveux longs et écharpe ; maître d'armes en bicorne et cape. Hauts-de-forme
+  cylindriques en demi-voxels.
 - **Direction artistique** : silhouettes noires en contre-jour, seuls l'acier et le sang
   accrochent la lumière ; ciel crépusculaire, trois plans de silhouettes générés (cathédrale,
   pont basculant, usines en dents de scie, gazomètres, grues, cheminées qui fument),
@@ -84,3 +88,4 @@ Sur mobile, le jeu passe en plein écran paysage au premier bouton touché.
 ![Lettre](docs/lettre.png)
 ![Duel à l'épée](docs/duel-epee.png)
 ![Duel au pistolet](docs/duel-pistolet.png)
+![Les adversaires](docs/silhouettes.png)

@@ -3,8 +3,8 @@ import { V, Vox, staticMesh, MAT } from './voxel.js';
 import { SIL } from './fighter.js';
 
 // Palette : crépuscule industriel. Seuls le ciel, l'acier et le sang ont de la couleur.
-const SKY = ['#1a0805', '#4a140a', '#8e3416', '#d2702e', '#f0b25e', '#f6d08a'];
-export const FOG = new THREE.Color('#b85a2a');
+const SKY = ['#5a2010', '#a8461c', '#e8803a', '#ffb45c', '#ffdc96', '#fff2cc'];
+export const FOG = new THREE.Color('#f0b070');
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -371,9 +371,9 @@ export function buildWorld(renderer) {
   const smokeTex = smokeTexture();
   const chimneyWorld = [];
   const layers = [
-    { seed: 3, kind: 'far', color: '#a24a26', z: -260, w: 700, h: 87.5, y: -6 },
-    { seed: 11, kind: 'mid', color: '#5c2312', z: -130, w: 380, h: 47.5, y: -4 },
-    { seed: 23, kind: 'near', color: '#22100a', z: -42, w: 150, h: 18.75, y: -2.2 },
+    { seed: 3, kind: 'far', color: '#f0a466', z: -260, w: 700, h: 87.5, y: -6 },
+    { seed: 11, kind: 'mid', color: '#c87440', z: -130, w: 380, h: 47.5, y: -4 },
+    { seed: 23, kind: 'near', color: '#6a3018', z: -42, w: 150, h: 18.75, y: -2.2 },
   ];
   for (const L of layers) {
     const { tex, chimneys } = skylineLayer(L.seed, L.kind, L.color);
@@ -386,9 +386,9 @@ export function buildWorld(renderer) {
   // brume basse entre les plans
   const mist = canvasTex(64, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, 'rgba(230,140,70,0)');
-    gr.addColorStop(0.7, 'rgba(230,140,70,0.45)');
-    gr.addColorStop(1, 'rgba(230,140,70,0.6)');
+    gr.addColorStop(0, 'rgba(255,200,130,0)');
+    gr.addColorStop(0.7, 'rgba(255,200,130,0.45)');
+    gr.addColorStop(1, 'rgba(255,200,130,0.6)');
     g.fillStyle = gr;
     g.fillRect(0, 0, w, h);
   });
@@ -400,11 +400,11 @@ export function buildWorld(renderer) {
 
   // sol
   const groundTex = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#6a3e24';
+    g.fillStyle = '#c8884c';
     g.fillRect(0, 0, w, h);
     const r = rng(5);
     for (let i = 0; i < 2500; i++) {
-      g.fillStyle = `rgba(${r() < 0.5 ? '30,14,8' : '150,95,55'},${0.12 + r() * 0.25})`;
+      g.fillStyle = `rgba(${r() < 0.5 ? '120,60,30' : '240,190,130'},${0.12 + r() * 0.25})`;
       g.fillRect(r() * w, r() * h, 2 + r() * 10, 2 + r() * 6);
     }
   });
@@ -442,7 +442,7 @@ export function buildWorld(renderer) {
   scene.add(carriage);
 
   // lumières : contre-jour chaud, face quasi noire
-  scene.add(new THREE.HemisphereLight(0xffb878, 0x2a140a, 1.15));
+  scene.add(new THREE.HemisphereLight(0xffd0a0, 0x5a2e18, 1.5));
   const back = new THREE.DirectionalLight(0xffc080, 2.8);
   back.position.set(4, 5, -10);
   scene.add(back);
@@ -451,7 +451,7 @@ export function buildWorld(renderer) {
   scene.add(fill);
 
   // fumées des cheminées
-  const smokeMat = new THREE.SpriteMaterial({ map: smokeTex, color: 0x3a2018, transparent: true, depthWrite: false, fog: false, opacity: 0.4 });
+  const smokeMat = new THREE.SpriteMaterial({ map: smokeTex, color: 0x5a3020, transparent: true, depthWrite: false, fog: false, opacity: 0.4 });
   const smokes = [];
   for (let i = 0; i < 220; i++) {
     const s = new THREE.Sprite(smokeMat.clone());

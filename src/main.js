@@ -108,8 +108,8 @@ function startVersus() {
   startDuel({
     weapon,
     rounds: 3,
-    p1: { name: 'Gentleman I', accent: 0xd8cfbd },
-    p2: { name: 'Gentleman II', accent: 0x9a1a10 },
+    p1: { name: 'Gentleman I', accent: 0xd8cfbd, look: { hat: 'top', mustache: 'thin' } },
+    p2: { name: 'Gentleman II', accent: 0x9a1a10, look: { hat: 'bowler', chops: true, mustache: 'handlebar' } },
     controllers: [new HumanController('p1'), new HumanController('p2')],
   });
 }

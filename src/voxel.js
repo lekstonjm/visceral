@@ -92,8 +92,8 @@ export const MAT = {
   body: new THREE.MeshLambertMaterial({ vertexColors: true }),
   steel: new THREE.MeshBasicMaterial({ vertexColors: true }),
   // silhouettes d'arrière-plan : voilées par la brume
-  far: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1209 }),
-  farther: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3c1a0c }),
+  far: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x5a2c18 }),
+  farther: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xb06838 }),
 };
 
 /**
@@ -116,6 +116,7 @@ export class Part {
     this.mesh.geometry.dispose();
     this.mesh.geometry = buildGeometry(this.voxels, this.size);
     this.mesh.visible = this.voxels.length > 0;
+    for (const e of this.extra) e.visible = this.mesh.visible;
   }
   /** centre monde d'un voxel */
   worldCenter(p, out) {

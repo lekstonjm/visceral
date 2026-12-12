@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { V, Vox, Part, MAT } from './voxel.js';
 import { sfx } from './audio.js';
 
-export const SIL = 0x1b1410; // l'ombre chinoise
-const SIL2 = 0x241a14; // redingote légèrement plus claire que le pantalon
+export const SIL = 0x0b0807; // l'ombre chinoise
+const SIL2 = 0x130d0a; // redingote légèrement plus claire que le pantalon
 const STEEL = 0xd8cfbd;
 const BRASS = 0x6a5530;
 
@@ -28,7 +28,76 @@ function ik2(dx, dy, L1, L2, bendSign) {
   return [base + bendSign * a, base - bendSign * b];
 }
 
-function buildBody(accent, weapon) {
+// ---------------------------------------------------------------- chapeaux (en demi-voxels)
+const H = V / 2;
+const inEllipse = (i, k, cx, cz, rx, rz) => ((i + 0.5 - cx) / rx) ** 2 + ((k + 0.5 - cz) / rz) ** 2 <= 1;
+function disc(v, cx, cz, rx, rz, y, c, filter) {
+  for (let i = Math.floor(cx - rx - 1); i <= Math.ceil(cx + rx + 1); i++)
+    for (let k = Math.floor(cz - rz - 1); k <= Math.ceil(cz + rz + 1); k++)
+      if (inEllipse(i, k, cx, cz, rx, rz) && (!filter || filter(i, k))) v.set(i, y, k, c);
+}
+
+function makeHat(kind, accent) {
+  const v = new Vox();
+  const cx = 1.5, cz = 0;
+  if (kind === 'top' || kind === 'stovepipe') {
+    const tall = kind === 'top' ? 11 : 15;
+    // bord elliptique, relevé sur les côtés
+    disc(v, cx, cz, 6.6, 5.4, 0, SIL);
+    disc(v, cx, cz, 6.6, 5.4, 1, SIL, (i, k) => ((k + 0.5 - cz) / 5.4) ** 2 > 0.5 && !inEllipse(i, k, cx, cz, 4.2, 3.8));
+    // cylindre, légèrement évasé au sommet
+    for (let y = 1; y <= tall; y++) {
+      const r = y >= tall - 1 ? 4.6 : 4.2;
+      disc(v, cx, cz, r, r * 0.9, y, y <= 2 ? accent : SIL);
+    }
+  } else if (kind === 'bowler') {
+    disc(v, cx, cz, 5.8, 4.9, 0, SIL);
+    disc(v, cx, cz, 5.8, 4.9, 1, SIL, (i, k) => !inEllipse(i, k, cx, cz, 4.8, 4.0));
+    for (let y = 1; y <= 7; y++) {
+      const r = 4.3 * Math.sqrt(Math.max(0, 1 - ((y - 1) / 7.2) ** 2));
+      disc(v, cx, cz, r, r * 0.92, y, y === 1 ? accent : SIL);
+    }
+  } else if (kind === 'cap') {
+    // casquette de docker : plate, visière vers l'avant
+    for (let y = 0; y <= 2; y++) disc(v, cx + (y === 2 ? 0.6 : 0), cz, y === 2 ? 5 : 4.4, y === 2 ? 4.6 : 4.1, y, SIL);
+    v.box(5, 0, -3, 3, 1, 6, SIL);
+  } else if (kind === 'bicorne') {
+    // porté « en colonne » : un croissant bien lisible de profil
+    for (let i = -9; i <= 10; i++) {
+      const t = (i + 0.5 - cx) / 9.5;
+      if (Math.abs(t) > 1) continue;
+      const top = Math.round(2 + 7 * (1 - t * t));
+      const half = Math.abs(t) > 0.8 ? 1 : 2;
+      for (let y = 0; y <= top; y++) for (let k = -half; k < half; k++) v.set(i, y, k, SIL);
+    }
+    disc(v, cx, cz, 4.4, 4.2, 0, SIL);
+    v.box(1, 5, 2, 2, 2, 1, accent).box(1, 5, -3, 2, 2, 1, accent); // cocardes
+  }
+  return v;
+}
+
+function makeHead(look) {
+  const v = new Vox();
+  v.box(-2, 0, -4, 7, 8, 8, SIL); // crâne
+  v.clear(4, 0, -4, 1, 1, 8).clear(-2, 0, -4, 1, 2, 8); // mâchoire
+  v.box(-3, 2, -3, 1, 6, 6, SIL); // nuque, cheveux
+  v.box(5, 3, -1, 1, 3, 2, SIL).set(6, 3, -1, SIL).set(6, 3, 0, SIL); // nez
+  v.box(5, 0, -1, 1, 1, 2, SIL); // menton
+  if (look.mustache === 'thin') v.box(5, 2, -2, 1, 1, 4, SIL);
+  if (look.mustache === 'handlebar') {
+    v.box(5, 2, -3, 2, 1, 6, SIL);
+    v.set(7, 3, -3, SIL).set(7, 3, 2, SIL).set(7, 4, -3, SIL).set(7, 4, 2, SIL);
+  }
+  if (look.chops) v.box(0, 0, -5, 4, 5, 1, SIL).box(0, 0, 4, 4, 5, 1, SIL);
+  if (look.beard) v.box(0, -3, -3, 6, 4, 6, SIL).box(5, -2, -2, 1, 3, 4, SIL);
+  if (look.goatee) v.box(5, -3, -1, 1, 3, 2, SIL).set(6, -3, 0, SIL);
+  if (look.hair === 'long') v.box(-5, -3, -4, 3, 10, 8, SIL).box(-4, -5, -3, 2, 2, 6, SIL);
+  return v;
+}
+
+const GOLD = 0x8a6a28;
+
+function buildBody(accent, weapon, look = {}) {
   const root = new THREE.Group();
   const hips = new THREE.Group();
   root.add(hips);
@@ -40,45 +109,65 @@ function buildBody(accent, weapon) {
     parts[name] = p;
     return p;
   };
+  const build = look.build || 'normal';
 
-  // --- buste en redingote
+  // --- buste
   let v = new Vox();
   v.box(-2, 0, -2, 5, 8, 4, SIL2);
   v.box(-2, 6, -3, 5, 2, 6, SIL2); // épaules
   v.box(-3, -2, -3, 6, 3, 6, SIL2); // pans de la veste sur les hanches
   v.box(-1, 8, -1, 3, 2, 2, SIL); // cou
+  v.box(3, 3, -1, 1, 3, 2, SIL2); // poitrine
+  v.box(-2, 7, -2, 1, 2, 4, SIL2); // col
+  if (build === 'stout') {
+    v.box(-3, -1, -3, 7, 7, 6, SIL2);
+    v.box(3, -1, -3, 2, 6, 6, SIL2); // bedaine
+    v.box(5, 0, -2, 1, 4, 4, SIL2);
+    v.set(5, 3, 2, GOLD).set(4, 2, 3, GOLD).set(5, 1, 2, GOLD); // chaîne de montre
+  } else if (build === 'broad') {
+    v.box(-3, 4, -4, 6, 4, 8, SIL2); // carrure de docker
+    v.box(3, 2, -2, 1, 5, 4, SIL2);
+  }
   v.box(2, 6, -1, 1, 2, 2, accent); // cravate / plastron
-  v.box(3, 3, -1, 1, 3, 2, SIL2); // poitrine bombée
+  if (look.epaulettes) {
+    v.box(-1, 8, -4, 3, 1, 2, GOLD).box(-1, 8, 2, 3, 1, 2, GOLD);
+    v.box(-1, 7, -5, 3, 1, 1, GOLD).box(-1, 7, 4, 3, 1, 1, GOLD);
+  }
+  if (look.cape) {
+    v.box(-4, -2, -4, 1, 11, 8, SIL);
+    v.box(-5, -4, -4, 1, 4, 8, SIL);
+  }
+  if (look.scarf) v.box(-3, 8, -2, 5, 1, 4, accent).box(-4, 4, -1, 1, 5, 2, accent).set(-5, 4, 0, accent);
+  if (look.flower) v.set(3, 6, 1, 0xb01818).set(3, 6, 0, 0xb01818);
   const torso = mk('torso', v, hips, [0, 0, 0]);
 
-  // --- tête + favoris + moustache
-  v = new Vox();
-  v.box(-1, 0, -2, 4, 4, 4, SIL);
-  v.set(3, 2, -1, SIL).set(3, 2, 0, SIL); // nez
-  v.box(3, 1, -1, 1, 1, 2, SIL); // moustache
-  v.set(4, 1, -1, SIL).set(4, 1, 0, SIL);
-  v.box(-2, 1, -1, 1, 3, 2, SIL); // nuque / cheveux
-  const head = mk('head', v, torso.pivot, [0, 10 * V, 0]);
+  // --- tête (demi-voxels pour le profil)
+  const head = mk('head', makeHead(look), torso.pivot, [0, 10 * V, 0], { size: H });
+  if (look.monocle) {
+    // le monocle et sa chaînette accrochent la lumière
+    const m = new Vox();
+    m.box(5, 4, 1, 1, 2, 2, STEEL).set(5, 3, 2, STEEL).set(4, 2, 3, STEEL).set(4, 1, 4, STEEL);
+    const mesh = new THREE.Mesh(new Part('monocle', m.list, { size: H, material: MAT.steel }).mesh.geometry, MAT.steel);
+    head.pivot.add(mesh);
+    head.extra.push(mesh);
+  }
 
-  // --- haut-de-forme
-  v = new Vox();
-  v.box(-2, 0, -3, 7, 1, 6, SIL);
-  v.box(-1, 1, -2, 5, 1, 4, accent); // ruban
-  v.box(-1, 2, -2, 5, 4, 4, SIL);
-  v.box(-2, 5, -2, 1, 1, 4, SIL); // légère cloche
-  v.box(4, 5, -2, 1, 1, 4, SIL);
-  mk('hat', v, head.pivot, [0, 4 * V, 0]);
+  // --- couvre-chef
+  mk('hat', makeHat(look.hat || 'top', accent), head.pivot, [0, 8 * H, 0], { size: H });
 
-  // --- queue-de-pie
+  // --- queue-de-pie (absente sur une veste courte)
   v = new Vox();
-  v.box(-1, -9, -2, 2, 9, 4, SIL2);
-  v.clear(-1, -9, -1, 1, 1, 2);
+  if (look.tails !== false) {
+    v.box(-1, -9, -2, 2, 9, 4, SIL2);
+    v.clear(-1, -9, -1, 1, 1, 2);
+  }
   mk('tails', v, hips, [-2 * V, 0, 0]);
 
   // --- jambes
+  const thick = build === 'stout' || build === 'broad';
   const leg = (side, z) => {
     let t = new Vox();
-    t.box(-1, -7, -1, 2, 7, 2, SIL);
+    t.box(-1, -7, -1, thick ? 3 : 2, 7, 2, SIL);
     const u = mk(`leg${side}_u`, t, hips, [0.5 * V, 0, z]);
     t = new Vox();
     t.box(-1, -7, -1, 2, 7, 2, SIL);
@@ -93,17 +182,18 @@ function buildBody(accent, weapon) {
   const arm = (side, z) => {
     let t = new Vox();
     t.box(-1, -5, -1, 2, 5, 2, SIL2);
+    if (build === 'broad') t.box(-1, -4, -2, 3, 4, 1, SIL2);
     const u = mk(`arm${side}_u`, t, torso.pivot, [0.5 * V, 8 * V, z]);
     t = new Vox();
-    t.box(-1, -4, -1, 2, 4, 2, SIL2);
-    t.box(-1, -4, -1, 2, 1, 2, 0xb8ae98); // manchette
+    t.box(-1, -4, -1, 2, 4, 2, look.tails === false ? SIL : SIL2);
+    if (look.tails !== false) t.box(-1, -4, -1, 2, 1, 2, 0xd8cdb4); // manchette
     const l = mk(`arm${side}_l`, t, u.pivot, [0, -5 * V, 0]);
     t = new Vox();
     t.box(-1, -2, -1, 2, 2, 2, SIL);
     return mk(`hand${side}`, t, l.pivot, [0, -4 * V, 0]);
   };
-  const handF = arm('F', 4 * V);
-  arm('B', -4 * V);
+  const handF = arm('F', (build === 'stout' ? 4.5 : 4) * V);
+  arm('B', -(build === 'stout' ? 4.5 : 4) * V);
 
   // --- arme
   makeWeapon(weapon, handF.pivot, parts);
@@ -139,8 +229,9 @@ export function makeWeapon(type, handPivot, parts) {
 }
 
 export class Fighter {
-  constructor(game, { name, accent, weapon, side }) {
+  constructor(game, { name, accent, weapon, side, look }) {
     this.game = game;
+    this.look = look || {};
     this.name = name;
     this.accent = accent;
     this.weapon = weapon;
@@ -151,7 +242,7 @@ export class Fighter {
 
   reset(x, facing) {
     if (this.root) this.root.parent?.remove(this.root);
-    const { root, hips, parts } = buildBody(this.accent, this.weapon);
+    const { root, hips, parts } = buildBody(this.accent, this.weapon, this.look);
     this.root = root;
     this.hips = hips;
     this.parts = parts;
@@ -329,7 +420,7 @@ export class Fighter {
     }
     const tg = {
       hx: 0, hy: 0.97, lean: 0.12, gx: 0.42, gy: 1.15, blade: Math.PI / 2,
-      fx: 0.33, bx: -0.33, fl: 0, bl: 0, backU: -2.3, backL: -1.3, tails: 0.15, k: 14,
+      fx: 0.33, bx: -0.33, fl: 0, bl: 0, backU: -1.55, backL: -1.5, tails: 0.15, k: 14,
     };
     const walk = Math.abs(this.vx) > 0.2;
     if (walk) {

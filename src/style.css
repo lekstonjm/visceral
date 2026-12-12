@@ -9,7 +9,7 @@ html, body {
 
 /* --- post-effets : pellicule, vignette, bandes cinéma */
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
-.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(10,3,2,.3) 82%, rgba(5,1,1,.75) 100%); mix-blend-mode: multiply; }
+.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(10,3,2,.15) 85%, rgba(5,1,1,.55) 100%); mix-blend-mode: multiply; }
 #grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .06; mix-blend-mode: overlay; }
 #redflash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,0) 30%, rgba(140,0,0,.65)); opacity: 0; transition: opacity .6s ease-out; }
 #redflash.on { opacity: .55; transition: none; }
