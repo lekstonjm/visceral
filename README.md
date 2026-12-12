@@ -6,6 +6,8 @@ contre-jour. Ombres chinoises, voxels, et beaucoup de sang.
 
 PWA installable, jouable hors-ligne, clavier, manette ou écran tactile.
 
+**Jouer : https://lekstonjm.github.io/visceral/** (déployé automatiquement à chaque push sur `main`).
+
 ```bash
 npm install
 npm run dev       # http://localhost:5173
