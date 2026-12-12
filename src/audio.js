@@ -113,6 +113,19 @@ export const sfx = {
     const t = ctx.currentTime;
     noise(t, 0.6, { type: 'bandpass', freq: 900, freqEnd: 500, q: 5, gain: 0.12, attack: 0.08 });
   },
+  heart() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 62, 0.16, { gain: 0.5, freqEnd: 38 });
+    tone(t + 0.17, 55, 0.2, { gain: 0.35, freqEnd: 34 });
+  },
+  signal() {
+    if (!ctx) return;
+    // le mouchoir tombe : un claquement sec
+    const t = ctx.currentTime;
+    noise(t, 0.08, { type: 'bandpass', freq: 2200, q: 1.5, gain: 0.6 });
+    tone(t, 880, 0.4, { gain: 0.08 });
+  },
   bell() {
     if (!ctx) return;
     const t = ctx.currentTime;

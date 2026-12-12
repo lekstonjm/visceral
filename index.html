@@ -99,7 +99,8 @@
           <p><b>Trois hauteurs</b> : haute, moyenne, basse. Votre arme se tient à l'une d'elles.</p>
           <p><b>À l'épée</b> — une attaque est arrêtée si l'adversaire garde à la <em>même hauteur</em>. Changez de ligne pour trouver l'ouverture. Une seule touche suffit : tête, ventre ou jambe, tout se paie.<br/>
           Venir poser sa lame sur celle de l'autre au contact la lui <b>fait sauter des mains</b>. Une parade au bon moment déséquilibre ; une parade <em>parfaite</em> à la bonne hauteur désarme. Désarmé, ramassez votre épée en marchant dessus — ou boxez.</p>
-          <p><b>Au pistolet</b> — une balle, puis un long rechargement. La balle part à votre hauteur : haute (tête), moyenne (cœur), basse (jambe, blesse seulement). Accroupi, on évite les balles hautes, mais on ne vise que bas. L'esquive vous jette de côté un instant. L'éclat sur le canon trahit le tireur.</p>
+          <p><b>Au pistolet</b> — un duel au temps. Les témoins annoncent une durée (« 5,2 secondes »), puis donnent le signal. Aucune horloge : comptez de tête, malgré votre cœur qui bat de travers, et tirez quand vous estimez le temps écoulé. Le plus proche du temps annoncé tire juste ; l'autre manque. Avant de tirer, choisissez votre cible avec la hauteur : haut (tête ou bras), milieu (cœur ou bras), bas (genou).</p>
+          <p><b>Trois manches, des morceaux en moins</b> — tant que le duel n'est pas décidé, une touche ampute : bras ou jambe, et le blessé reprend la manche suivante sans. Le coup qui décide du duel, lui, est mortel.</p>
           <table>
             <tr><th></th><th>Solo</th><th>J1</th><th>J2</th></tr>
             <tr><td>Avancer / reculer</td><td>Q D · A D · ← →</td><td>Q D (A D)</td><td>← →</td></tr>
@@ -124,6 +125,13 @@
         <button data-k="TouchParry" class="parry">Parer</button>
         <button data-k="TouchAttack" class="attack">Fendre</button>
       </div>
+    </div>
+
+    <!-- Mode portrait sur mobile -->
+    <div id="rotate">
+      <div class="phone"></div>
+      <p>Tournez votre téléphone</p>
+      <small>Un duel se regarde en paysage.</small>
     </div>
 
     <script type="module" src="./src/main.js"></script>

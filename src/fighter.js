@@ -146,6 +146,7 @@ export class Fighter {
     this.weapon = weapon;
     this.side = side;
     this.root = null;
+    this.injuries = []; // membres perdus, conservés d'une manche à l'autre
   }
 
   reset(x, facing) {
@@ -180,7 +181,22 @@ export class Fighter {
     this.fallAng = 0;
     this.fallVel = 0;
     this.p = null; // pose courante
+    this.applyInjuries();
     this.applyPose(1);
+  }
+
+  applyInjuries() {
+    const P = this.parts;
+    const g = this.game.gore;
+    for (const inj of this.injuries) {
+      if (inj === 'arm') {
+        P.armB_u.pivot.removeFromParent();
+        g.emitter(P.torso.pivot, new THREE.Vector3(0.5 * V, 8 * V, -4 * V), new THREE.Vector3(0.2, -0.2, -1), 14, 999, 1.2);
+      } else if (inj === 'leg') {
+        P.legF_l.pivot.removeFromParent();
+        g.emitter(P.legF_u.pivot, new THREE.Vector3(0, -7 * V, 0), new THREE.Vector3(0.3, -1, 0), 14, 999, 1);
+      }
+    }
   }
 
   get T() {
@@ -214,6 +230,12 @@ export class Fighter {
       return;
     }
     this.t += dt;
+    if (this.state === 'maimed') {
+      this.x += this.knock * dt;
+      this.knock *= Math.exp(-8 * dt);
+      this.applyPose(dt);
+      return;
+    }
     if (!opp.dead) this.facing = Math.sign(opp.x - this.x) || this.facing;
 
     // hauteur de garde
@@ -257,7 +279,7 @@ export class Fighter {
     const k = this.T;
     switch (this.state) {
       case 'idle':
-        this.move(dt, inp.move, 2.5);
+        this.move(dt, inp.move, this.injuries.includes('leg') ? 1.4 : 2.5);
         if (inp.attack) {
           this.setState('attack');
           sfx.swish();
@@ -288,66 +310,23 @@ export class Fighter {
     }
   }
 
+  /** Duel « au temps » : on ne bouge pas, on choisit sa cible et on tire quand on croit le temps écoulé. */
   updatePistol(dt, inp) {
-    const k = this.T;
-    this.dodgeCd -= dt;
-    if (!this.loaded) {
-      this.reload -= dt;
-      if (this.reload <= 0) {
-        this.loaded = true;
-        sfx.click();
-      }
-    }
-    this.invuln = false;
-    switch (this.state) {
-      case 'idle': {
-        const sp = this.wounded ? 0.5 : this.stance === 0 ? 0.8 : 1.5;
-        this.move(dt, inp.move, this.loaded ? sp : sp * 1.15);
-        if (inp.attack && this.loaded) {
-          this.setState('aim');
-          this.aimBand = this.stance;
-          sfx.click();
-        } else if (inp.parry && !this.wounded && this.dodgeCd <= 0) {
-          this.setState('dodge');
-          sfx.swish();
-        }
-        break;
-      }
-      case 'aim':
-        this.move(dt, 0, 0);
-        if (this.t >= k.aim) {
-          this.game.fire(this);
-          this.loaded = false;
-          this.reload = k.reload;
-          this.setState('recoil');
-        }
-        break;
-      case 'recoil':
-        this.move(dt, 0, 0);
-        if (this.t > k.recoil) this.setState('idle');
-        break;
-      case 'dodge': {
-        this.move(dt, 0, 0);
-        const u = this.t / k.dodge;
-        this.z = -Math.sin(Math.min(1, u) * Math.PI) * 0.9;
-        this.invuln = this.t > 0.04 && this.t < k.dodge - 0.06;
-        if (this.t > k.dodge) {
-          this.z = 0;
-          this.dodgeCd = k.dodgeCd;
-          this.setState('idle');
-        }
-        break;
-      }
-      case 'stagger':
-        this.move(dt, 0, 0);
-        if (this.t > 0.5) this.setState('idle');
-        break;
-    }
+    this.move(dt, 0, 0);
+    if (this.state === 'idle' && inp.attack) this.game.pistolTrigger(this);
+    if (this.state === 'recoil' && this.t > 0.4) this.setState('aim');
   }
 
   // ---------------------------------------------------------------- pose
   targets() {
     const s = this.st;
+    if (this.state === 'maimed') {
+      // à genoux, sonné
+      return {
+        hx: -0.05, hy: 0.62, lean: 0.4, gx: 0.3, gy: 0.75, blade: 0.4, fx: 0.4, bx: -0.35, fl: 0, bl: 0,
+        backU: -0.3, backL: 0.3, tails: 0.5, k: 9,
+      };
+    }
     const tg = {
       hx: 0, hy: 0.97, lean: 0.12, gx: 0.42, gy: 1.15, blade: Math.PI / 2,
       fx: 0.33, bx: -0.33, fl: 0, bl: 0, backU: -2.3, backL: -1.3, tails: 0.15, k: 14,
@@ -394,38 +373,24 @@ export class Fighter {
         tg.gx = 0.25; tg.lean = -0.05; tg.k = 25;
       }
     } else {
-      // pistolet : de profil, comme au pré
-      tg.fx = 0.16; tg.bx = -0.16; tg.lean = 0.02; tg.tails = 0.1;
+      // pistolet : de profil, canon levé vers le ciel en attendant le signal
+      tg.fx = 0.16; tg.bx = -0.16; tg.lean = 0.02; tg.tails = 0.1; tg.hy = 0.99;
       tg.backU = -0.25; tg.backL = 1.7;
-      const crouch = Math.max(0, 1 - s);
-      tg.hy = lerp(0.99, 0.62, crouch);
-      tg.fx = lerp(0.16, 0.34, crouch);
-      tg.bx = lerp(-0.16, -0.32, crouch);
-      tg.lean = lerp(0.02, 0.3, crouch);
-      if (walk) {
-        tg.fx += Math.sin(this.walkPhase) * 0.1;
-        tg.bx += Math.sin(this.walkPhase + Math.PI) * 0.1;
-      }
-      tg.gx = 0.16; tg.gy = tg.hy + 0.02; tg.blade = 0.35;
+      tg.gx = 0.24; tg.gy = tg.hy + 0.42; tg.blade = Math.PI - 0.15;
       if (this.state === 'aim' || this.state === 'recoil') {
         const sh = tg.hy + 0.56;
         tg.gx = 0.64;
         tg.gy = sh - 0.04;
-        tg.blade = Math.PI / 2 + [-0.32, -0.03, 0.12][this.aimBand];
+        tg.blade = Math.PI / 2 + [-0.3, -0.03, 0.12][this.aimBand];
         if (this.state === 'recoil') {
           tg.blade += 0.8 * Math.max(0, 1 - this.t / 0.15);
           tg.gx -= 0.1;
         }
-        tg.k = this.state === 'aim' ? 22 : 30;
-      } else if (!this.loaded) {
-        // rechargement : le canon pointe vers le ciel
-        tg.gx = 0.25; tg.gy = tg.hy + 0.35; tg.blade = Math.PI - 0.2;
-        tg.backU = 0.7; tg.backL = 1.6;
+        tg.k = 22;
+      } else {
+        // la hauteur choisie se lit dans l'inclinaison du buste
+        tg.lean = [0.1, 0.02, -0.06][this.stance];
       }
-      if (this.state === 'dodge') {
-        tg.lean = -0.25; tg.hy -= 0.15;
-      }
-      if (this.state === 'stagger') tg.lean = -0.3;
     }
     return tg;
   }
@@ -509,14 +474,14 @@ export class Fighter {
         g.detach(P.hat.pivot, new THREE.Vector3(dirX * 2.5, 7.5, (Math.random() - 0.5) * 2), new THREE.Vector3(Math.random() * 6, Math.random() * 6, -dirX * 22));
         g.explodePart(P.head, 1, null, new THREE.Vector3(dirX, 0.3, 0), 7, 3);
       }
-      g.emitter(P.torso.pivot, neck, new THREE.Vector3(0.15, 1, 0), 280, 4, 5);
+      g.emitter(P.torso.pivot, neck, new THREE.Vector3(0.15, 1, 0), 520, 6, 6.5);
     } else if (band === 1) {
       const y = cause === 'sword' ? 4 * V : 5 * V;
       const hit = new THREE.Vector3((cause === 'sword' ? 3 : -2) * V, y, 0).applyMatrix4(P.torso.mesh.matrixWorld);
       g.explodePart(P.torso, cause === 'sword' ? 0.3 : 0.22, hit, dir, cause === 'sword' ? 4.5 : 7, 2.5);
       g.bloodBurst(hit, dir, 120, 6, 0.45);
-      g.emitter(P.torso.pivot, new THREE.Vector3(2 * V, y, 0), new THREE.Vector3(1, 0.3, 0), 200, 3, 3.5);
-      if (cause === 'pistol') g.emitter(P.torso.pivot, new THREE.Vector3(-2 * V, y, 0), new THREE.Vector3(-1, 0.2, 0), 160, 3, 4);
+      g.emitter(P.torso.pivot, new THREE.Vector3(2 * V, y, 0), new THREE.Vector3(1, 0.5, 0), 420, 5.5, 5.5);
+      if (cause === 'pistol') g.emitter(P.torso.pivot, new THREE.Vector3(-2 * V, y, 0), new THREE.Vector3(-1, 0.4, 0), 380, 5.5, 5.5);
       // le bras de devant pend
       if (Math.random() < 0.5 && cause === 'sword') {
         g.detach(P.armB_u.pivot, new THREE.Vector3(dirX * 2, 3, 1.5), new THREE.Vector3(3, 2, 12), { lp: new THREE.Vector3(), rate: 30, dur: 3 });
@@ -557,6 +522,34 @@ export class Fighter {
         wp.y = 0.1;
         this.game.gore.bloodBurst(wp, new THREE.Vector3(0, 0.6, 0), 30, 2, 0.9);
       }
+    }
+  }
+
+  /** perd un membre, mais pas la vie */
+  maim(limb, dirX) {
+    this.injuries.push(limb);
+    this.setState('maimed');
+    this.knock = dirX * 1.5;
+    const g = this.game.gore;
+    const P = this.parts;
+    const dir = new THREE.Vector3(dirX, 0.3, 0);
+    const wp = new THREE.Vector3();
+    this.root.updateMatrixWorld(true);
+    sfx.flesh(1.2);
+    sfx.crunch();
+    if (limb === 'arm') {
+      const sh = new THREE.Vector3(0.5 * V, 8 * V, -4 * V);
+      wp.copy(sh).applyMatrix4(P.torso.mesh.matrixWorld);
+      g.bloodBurst(wp, dir, 110, 5, 0.5);
+      g.explodePart(P.armB_u, 0.25, wp, dir, 4, 2);
+      g.detach(P.armB_u.pivot, new THREE.Vector3(dirX * 2.8, 4, -0.6), new THREE.Vector3(2, 3, -dirX * 15), { lp: new THREE.Vector3(0, 0, 0), rate: 45, dur: 5 });
+      g.emitter(P.torso.pivot, sh, new THREE.Vector3(-0.2, 0.8, -0.6), 380, 5, 5.5);
+    } else {
+      const knee = new THREE.Vector3(0, -7 * V, 0);
+      wp.copy(knee).applyMatrix4(P.legF_u.mesh.matrixWorld);
+      g.bloodBurst(wp, dir, 100, 4.5, 0.6);
+      g.detach(P.legF_l.pivot, new THREE.Vector3(dirX * 2.6, 3.5, 0.5), new THREE.Vector3(0, 0, -dirX * 14), { lp: new THREE.Vector3(0, 0, 0), rate: 45, dur: 5 });
+      g.emitter(P.legF_u.pivot, knee, new THREE.Vector3(0.8, -0.4, 0), 380, 5, 5);
     }
   }
 

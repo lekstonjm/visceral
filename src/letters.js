@@ -38,10 +38,10 @@ Quatre cents balles de coton égyptien, payées comptant, livrées « sous huita
 
 Mes avocats estiment que la justice de Sa Majesté vous rattrapera d'ici trois ou quatre ans. Je ne suis pas un homme patient.
 
-Pistolets de duel, vingt pas, à l'aube, derrière les gazomètres de Rotherhithe. Je fournirai les balles ; vous fournirez le reste.`,
+Pistolets de duel, vingt pas, à l'aube, derrière les gazomètres de Rotherhithe. Nos témoins fixeront le temps ; le premier qui l'estime au plus juste tire juste. Je fournirai les balles ; vous fournirez le reste.`,
     ps: 'P.-S. Gardez les navets.',
     opponent: { name: 'B. Crane', accent: 0x4c3a18 },
-    ai: { reaction: 0.3, dodge: 0.2, crouch: 0.15, aggr: 0.45, think: 0.9 },
+    ai: { timing: 0.75, bias: -0.08 }, // nerveux : tire trop tôt
     win: 'Crane & Fils devient Fils tout court. Le jeune Crane vous fait savoir, par carte, que vous lui avez rendu un fier service.',
   },
   {
@@ -81,7 +81,7 @@ J'ai passé onze ans sur ces vers. Vous avez passé, je le devine, onze minutes 
 Je vous propose une forme de critique plus directe. J'ai beaucoup pratiqué le tir au pigeon d'argile, et je trouve qu'il y a quelque chose de l'alexandrin dans une balle bien placée.`,
     ps: "P.-S. J'écrirai votre éloge funèbre. En vers libres.",
     opponent: { name: 'Sir P. Thornbury', accent: 0x3a2850 },
-    ai: { reaction: 0.2, dodge: 0.55, crouch: 0.4, aggr: 0.6, think: 0.6 },
+    ai: { timing: 0.35, bias: 0.02 }, // méticuleux, compte en alexandrins
     win: "Le recueil posthume de Sir Percival se vend admirablement. Vous en rédigez la préface : « Un bréviaire, en effet. »",
   },
   {

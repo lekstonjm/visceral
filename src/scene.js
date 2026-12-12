@@ -400,11 +400,11 @@ export function buildWorld(renderer) {
 
   // sol
   const groundTex = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#2a1710';
+    g.fillStyle = '#6a3e24';
     g.fillRect(0, 0, w, h);
     const r = rng(5);
     for (let i = 0; i < 2500; i++) {
-      g.fillStyle = `rgba(${r() < 0.5 ? '10,5,3' : '70,40,25'},${0.1 + r() * 0.25})`;
+      g.fillStyle = `rgba(${r() < 0.5 ? '30,14,8' : '150,95,55'},${0.12 + r() * 0.25})`;
       g.fillRect(r() * w, r() * h, 2 + r() * 10, 2 + r() * 6);
     }
   });
@@ -442,8 +442,8 @@ export function buildWorld(renderer) {
   scene.add(carriage);
 
   // lumières : contre-jour chaud, face quasi noire
-  scene.add(new THREE.HemisphereLight(0xffa868, 0x1a0a06, 0.75));
-  const back = new THREE.DirectionalLight(0xffb070, 2.2);
+  scene.add(new THREE.HemisphereLight(0xffb878, 0x2a140a, 1.15));
+  const back = new THREE.DirectionalLight(0xffc080, 2.8);
   back.position.set(4, 5, -10);
   scene.add(back);
   const fill = new THREE.DirectionalLight(0x6a4030, 0.35);

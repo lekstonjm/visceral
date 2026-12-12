@@ -26,9 +26,13 @@ npm run preview
   à la même hauteur ; sinon une seule touche tue. Poser sa lame sur celle de l'autre au contact
   le désarme ; parade, parade parfaite (désarme), épée qui se plante dans la boue et qu'on ramasse,
   coups de poing quand on est désarmé.
-- **Pistolets** — une balle, long rechargement, l'éclat sur le canon trahit le tir. La hauteur
-  choisit la cible : tête, cœur, jambe (blesse, met à genoux). Accroupi : esquive les balles
-  hautes mais ne vise que bas. Esquive latérale avec temps de recharge.
+- **Pistolets : duel au temps** — les témoins annoncent une durée, puis donnent le signal.
+  Pas d'horloge : chacun compte de tête (un cœur qui bat de travers brouille le compte) et tire
+  quand il estime le temps écoulé. Le plus proche du temps annoncé tire juste, l'autre manque.
+  La hauteur choisit la cible : tête, cœur ou genou.
+- **Trois manches, des morceaux en moins** — tant que le duel n'est pas décidé, une touche
+  ampute (bras, jambe) et le blessé reprend la manche suivante sans ; le coup décisif est
+  mortel (décapitation, cœur), avec des jets de sang qui giclent en pulsations.
 - **Gore voxel** : décapitation (tête et chapeau qui volent), éventration (le torse éclate voxel
   par voxel), jambe tranchée, tête qui explose au pistolet. Jets de sang pulsés depuis les
   moignons, morceaux qui rebondissent et saignent, flaques persistantes d'une manche à l'autre,
@@ -46,10 +50,11 @@ npm run preview
 | Avancer / reculer | Q D · A D · ← → | Q D | ← → |
 | Hauteur | Z S · W S · ↑ ↓ | Z S | ↑ ↓ |
 | Attaquer / tirer | J · Espace | F | K · Pavé 1 |
-| Parer / esquiver | K · Maj | G | L · Pavé 2 |
+| Parer (épée) | K · Maj | G | L · Pavé 2 |
 
 Les touches sont lues par position physique : ZQSD en AZERTY, WASD en QWERTY.
 Manettes : croix/stick, A attaque, B parade. Échap : menu.
+Sur mobile, le jeu passe en plein écran paysage au premier bouton touché.
 
 ## Architecture
 

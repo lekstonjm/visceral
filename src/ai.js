@@ -128,52 +128,21 @@ export class AIController {
     return out;
   }
 
+  /** duel au temps : l'IA compte avec une erreur gaussienne */
   pistol(me, op, dt, game, out) {
-    const p = this.p;
-    const dist = Math.abs(op.x - me.x);
-    const toward = Math.sign(op.x - me.x) || 1;
-    if (op.dead) return out;
-
-    // esquive au moment où la balle arrive
-    if (op.state === 'aim' && this.reacted !== op) {
-      this.reacted = op;
-      const arrival = (op.T.aim - op.t) + dist / BULLET_SPEED;
-      const r = Math.random();
-      if (op.aimBand === 2 && r < p.crouch) {
-        this.wantStance = 0;
-        this.stanceStep = 0;
-      } else if (r < p.dodge + (op.aimBand === 2 ? p.crouch : 0)) {
-        const t = Math.max(0, arrival - 0.18 + (Math.random() - 0.5) * 0.25 + p.reaction * 0.3);
-        this.later(t, (o) => (o.parry = true));
-      }
+    const pd = game.pd;
+    if (!pd || pd.phase !== 'count') {
+      this.pressAt = null;
+      return out;
     }
-    if (op.state !== 'aim') this.reacted = null;
-
-    this.timer -= dt;
-    if (this.timer <= 0) {
-      this.timer = p.think * (0.7 + Math.random() * 0.9);
-      if (me.loaded) {
-        const r = Math.random();
-        if (op.stance === 0) this.wantStance = r < 0.65 ? 1 : 0;
-        else this.wantStance = r < 0.55 ? 1 : r < 0.85 ? 2 : 0;
-        this.plan = Math.random() < p.aggr ? 'shoot' : 'walk';
-        this.walkDir = Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 0 : -1;
-      } else {
-        // pendant le rechargement : s'accroupir ou reculer
-        this.plan = 'reload';
-        this.wantStance = Math.random() < p.crouch ? 0 : 1;
-      }
+    if (this.pressAt == null) {
+      const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+      this.pressAt = pd.target * (1 + (this.p.bias ?? 0)) + g * (this.p.timing ?? 0.5);
+      const r = Math.random();
+      this.wantStance = r < 0.45 ? 1 : r < 0.8 ? 2 : 0;
     }
     this.steerStance(me, out, dt);
-    if (!me.canAct()) return out;
-    if (this.plan === 'shoot' && me.loaded && me.stance === this.wantStance) {
-      out.attack = true;
-      this.plan = 'walk';
-    } else if (this.plan === 'walk') {
-      out.move = dist > 7 ? toward : dist < 2.5 ? -toward : toward * (this.walkDir ?? 0);
-    } else if (this.plan === 'reload') {
-      out.move = dist < 8 ? -toward : 0;
-    }
+    if (pd.t >= this.pressAt && me.state === 'idle') out.attack = true;
     return out;
   }
 }

@@ -227,9 +227,11 @@ export class Gore {
       e.t += dt;
       if (e.t > e.dur) continue;
       // pulsations cardiaques qui faiblissent
-      const beat = Math.pow(0.5 + 0.5 * Math.sin(e.t * 9), 3);
-      const fall = 1 - e.t / e.dur;
-      e.acc += e.rate * dt * (0.15 + beat) * fall;
+      // battement : systole brève et violente, puis presque rien
+      const ph = (e.t * 1.6) % 1;
+      const beat = ph < 0.18 ? Math.sin((ph / 0.18) * Math.PI) : 0;
+      const fall = Math.max(0, 1 - e.t / e.dur);
+      e.acc += e.rate * dt * (0.06 + beat * 2.2) * fall;
       if (e.acc < 1) continue;
       e.obj.updateWorldMatrix(true, false);
       wp.copy(e.lp).applyMatrix4(e.obj.matrixWorld);
@@ -237,7 +239,7 @@ export class Gore {
       wd.copy(e.ld).applyQuaternion(wq);
       const n = Math.floor(e.acc);
       e.acc -= n;
-      this.bloodBurst(wp, wd, n, e.speed * (0.5 + beat * 0.8) * fall + 0.6, 0.18);
+      this.bloodBurst(wp, wd, n, e.speed * (0.25 + beat) * fall + 0.4, 0.16);
     }
     this.emitters = this.emitters.filter((e) => e.t <= e.dur);
 

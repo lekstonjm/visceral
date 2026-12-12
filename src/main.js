@@ -44,6 +44,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
   initAudio();
+  goLandscape();
   const act = b.dataset.act;
   if (act === 'campaign') openLetter(Math.min(progress(), LETTERS.length - 1));
   else if (act === 'free-sword' || act === 'free-pistol') startFree(act === 'free-sword' ? 'sword' : 'pistol');
@@ -119,10 +120,19 @@ function startDuel(cfg) {
   game.startDuel(cfg);
   renderPips(game.score, cfg.rounds);
   show(null);
+  const pistol = cfg.weapon === 'pistol';
   const keysHint = session.type === 'versus'
-    ? 'J1 : Q/D Z/S · F attaque · G parade   —   J2 : flèches · K attaque · L parade'
-    : 'Q/D avancer · Z/S hauteur · J attaque · K ' + (cfg.weapon === 'sword' ? 'parade' : 'esquive') + ' · Échap menu';
+    ? pistol
+      ? 'J1 : Z/S viser · F tirer   —   J2 : ↑/↓ viser · K tirer'
+      : 'J1 : Q/D Z/S · F attaque · G parade   —   J2 : flèches · K attaque · L parade'
+    : pistol
+      ? 'Z/S : viser haut / milieu / bas · J : tirer quand le temps est écoulé · Échap menu'
+      : 'Q/D avancer · Z/S hauteur · J attaque · K parade · Échap menu';
   $('hint').textContent = isTouch ? '' : keysHint;
+  // boutons tactiles adaptés à l'arme
+  document.querySelector('#touch [data-k=TouchAttack]').textContent = pistol ? 'Feu' : 'Fendre';
+  for (const k of ['TouchLeft', 'TouchRight', 'TouchParry'])
+    document.querySelector(`#touch [data-k=${k}]`).classList.toggle('hidden', pistol);
 }
 
 function renderPips(score, need) {
@@ -153,18 +163,37 @@ function callout(text, sub = '', blood = false, dur = 1.3) {
 
 const KILL_WORDS = {
   sword: ['Amputé', 'Embroché', 'Décapité'],
-  pistol: ['Touché', 'En plein cœur', 'En pleine tête'],
+  pistol: ['En plein cœur', 'En plein cœur', 'En pleine tête'],
 };
+const MAIM_WORDS = {
+  sword: { arm: 'Bras tranché', leg: 'Jambe tranchée' },
+  pistol: { arm: 'Bras arraché', leg: 'Genou éclaté' },
+};
+const fmt = (t) => (t === null || t === undefined ? '—' : t.toFixed(2).replace('.', ',') + ' s');
+let pistolSummary = '';
 
 game.on('round', (n) => {
   const w = game.cfg.weapon;
+  pistolSummary = '';
   callout(w === 'sword' ? 'En garde' : 'Armez', `Manche ${n}`, false, 1.4);
   renderPips(game.score, game.cfg.rounds);
 });
-game.on('fight', () => callout(game.cfg.weapon === 'sword' ? 'Allez !' : 'Feu !', '', false, 0.7));
+game.on('fight', () => callout('Allez !', '', false, 0.7));
+game.on('announce', (target) =>
+  callout(fmt(target).replace(' s', ' secondes'), 'Les témoins fixent le temps. Au signal, comptez de tête — puis tirez.', false, 2.5),
+);
+game.on('count', () => callout('Comptez', '', false, 0.5));
+game.on('pistolResult', (pd, winner) => {
+  const [a, b] = game.fighters;
+  pistolSummary = `Attendu ${fmt(pd.target)} — ${a.name} ${fmt(pd.presses[0])} · ${b.name} ${fmt(pd.presses[1])}`;
+  if (!winner) callout('Personne ne tire', 'Les témoins exigent de recommencer.', false, 2.2);
+  else callout(fmt(pd.target), pistolSummary, false, 2);
+});
 game.on('callout', (t) => callout(t, '', false, 0.8));
-game.on('kill', (killer, victim, band, cause) => {
-  callout(KILL_WORDS[cause][band], `${killer.name} l'emporte`, true, 2.2);
+game.on('hit', (killer, victim, h) => {
+  const word = h.fatal ? KILL_WORDS[h.cause][h.band] : MAIM_WORDS[h.cause][h.limb];
+  const sub = h.cause === 'pistol' && pistolSummary ? pistolSummary : h.fatal ? `${killer.name} l'emporte` : `${victim.name} tient encore debout… presque`;
+  callout(word, sub, true, h.fatal ? 2.4 : 2.8);
   const rf = $('redflash');
   rf.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => rf.classList.remove('on')));
@@ -215,6 +244,15 @@ function endDuel(winner) {
     btn('Menu', () => goto('title'));
   }
   goto('result');
+}
+
+// ------------------------------------------------------------ paysage
+function goLandscape() {
+  if (!isTouch) return;
+  const el = document.documentElement;
+  const lock = () => screen.orientation?.lock?.('landscape').catch(() => {});
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock).catch(() => {});
+  else lock();
 }
 
 // ------------------------------------------------------------ tactile

@@ -105,6 +105,11 @@ export class Game {
     this.focus = null;
     this.slowmo = 0;
     this.winner = null;
+    this.pd = null;
+    if (this.cfg.weapon === 'pistol') {
+      // les témoins fixent un temps ; chacun compte à l'aveugle
+      this.pd = { phase: 'wait', t: 0, target: Math.round((3 + Math.random() * 5) * 10) / 10, presses: [null, null], beat: 0, seq: [] };
+    }
     this.emit('round', this.round, this.score);
     sfx.bell();
   }
@@ -148,9 +153,14 @@ export class Game {
       if (this.mode === 'intro') {
         if (this.modeT > 1.6) {
           this.mode = 'fight';
-          this.emit('fight');
+          if (this.pd) {
+            this.pd.phase = 'announce';
+            this.pd.t = 0;
+            this.emit('announce', this.pd.target);
+          } else this.emit('fight');
         }
       }
+      if (this.pd) this.updatePistolDuel(dt);
       a.update(dt, norm(ia), b);
       b.update(dt, norm(ib), a);
       this.separate(a, b);
@@ -162,10 +172,9 @@ export class Game {
       }
       this.updatePickups(dt);
       this.updateBullets(dt);
-      this.updateGlint();
 
       if (this.mode === 'end') {
-        if (this.modeT > 3.4) this.finishRound();
+        if (this.modeT > (this.lastFatal ? 3.6 : 4.4)) this.finishRound();
       }
     }
 
@@ -274,7 +283,7 @@ export class Game {
     if (a.dead || a.state !== 'attack' || a.hitDone || a.phase() !== 'active') return;
     const dist = Math.abs(a.x - b.x);
     const reach = a.armed ? SWORD_REACH : FIST_REACH;
-    if (dist > reach) return;
+    if (dist > reach || b.state === 'maimed') return;
     a.hitDone = true;
     const dirX = a.facing;
 
@@ -329,18 +338,28 @@ export class Game {
       this.gore.bloodBurst(p, new THREE.Vector3(dirX, 0.3, 0), 8, 2, 0.5);
       return;
     }
-    this.kill(b, a, a.stance, dirX, 'sword');
+    this.strike(b, a, a.stance, dirX, 'sword');
   }
 
-  kill(victim, killer, band, dirX, cause) {
-    victim.die(band, dirX, cause);
-    this.shake(0.35);
+  /**
+   * Une touche. Tant que ce n'est pas le coup qui décide du duel, on ampute ;
+   * le dernier est mortel.
+   */
+  strike(victim, killer, band, dirX, cause) {
+    const decisive = this.mode === 'fight' && this.score[killer.side] + 1 >= this.cfg.rounds;
+    let limb = band === 0 ? 'leg' : 'arm';
+    if (victim.injuries.includes(limb)) limb = limb === 'arm' ? 'leg' : 'arm';
+    const fatal = decisive || this.mode !== 'fight' || victim.injuries.includes(limb);
+    if (fatal) victim.die(cause === 'pistol' ? Math.max(1, band) : band, dirX, cause);
+    else victim.maim(limb, dirX);
+    this.lastFatal = fatal;
+    this.shake(fatal ? 0.35 : 0.25);
     this.hitstop = 0.12;
     this.slowmo = 1.4;
     this.focus = victim;
     this.world.startle();
     sfx.gasp();
-    this.emit('kill', killer, victim, band, cause);
+    this.emit('hit', killer, victim, { fatal, band, cause, limb });
     if (this.mode === 'fight') {
       this.mode = 'end';
       this.modeT = 0;
@@ -359,10 +378,71 @@ export class Game {
     } else this.startRound();
   }
 
-  // ------------------------------------------------------------ pistolets
-  fire(f) {
+  // ------------------------------------------------------------ pistolets : duel au temps
+  updatePistolDuel(dt) {
+    const pd = this.pd;
+    pd.t += dt;
+    if (pd.phase === 'announce' && pd.t > 2.6) {
+      pd.phase = 'count';
+      pd.t = 0;
+      pd.beat = 0.3;
+      sfx.signal();
+      this.emit('count');
+    } else if (pd.phase === 'count') {
+      // un cœur qui bat de travers, pour brouiller le compte
+      pd.beat -= dt;
+      if (pd.beat <= 0) {
+        sfx.heart();
+        pd.beat = 0.45 + Math.random() * 0.75;
+      }
+      const done = pd.presses.every((p) => p !== null);
+      if (done || pd.t > pd.target + 3) this.revealPistol();
+    } else if (pd.phase === 'reveal') {
+      for (const s of pd.seq) {
+        if (!s.done && pd.t >= s.at) {
+          s.done = true;
+          this.fire(s.f, s.hit);
+        }
+      }
+      if (pd.void && pd.t > 2.5) {
+        this.round--;
+        this.startRound();
+      }
+    }
+  }
+
+  pistolTrigger(f) {
+    const pd = this.pd;
+    if (!pd || pd.phase !== 'count' || pd.presses[f.side] !== null) return;
+    pd.presses[f.side] = pd.t;
+    f.aimBand = f.stance;
+    f.setState('aim');
+    sfx.click();
+  }
+
+  revealPistol() {
+    const pd = this.pd;
+    pd.phase = 'reveal';
+    pd.t = 0;
+    const err = pd.presses.map((p) => (p === null ? Infinity : Math.abs(p - pd.target)));
+    const [a, b] = this.fighters;
+    if (err[0] === Infinity && err[1] === Infinity) {
+      pd.void = true;
+      this.emit('pistolResult', pd, null);
+      return;
+    }
+    let w = err[0] < err[1] ? 0 : err[1] < err[0] ? 1 : Math.random() < 0.5 ? 0 : 1;
+    const winner = this.fighters[w], loser = this.fighters[1 - w];
+    // celui qui n'a pas tiré lève l'arme au dernier moment… trop tard
+    if (pd.presses[1 - w] !== null) pd.seq.push({ at: 1.1, f: loser, hit: false });
+    pd.seq.push({ at: 2.1, f: winner, hit: true });
+    this.emit('pistolResult', pd, winner);
+  }
+
+  fire(f, hit) {
     const m = new THREE.Vector3();
     f.muzzle(m);
+    f.setState('recoil');
     sfx.gunshot();
     this.shake(0.2);
     const flash = this.flashProto.clone();
@@ -379,7 +459,8 @@ export class Game {
     const mesh = new THREE.Mesh(this.bulletGeo, this.bulletMat);
     mesh.position.copy(m);
     this.scene.add(mesh);
-    this.bullets.push({ mesh, owner: f, dir: f.facing, band: f.aimBand, y0: m.y, x0: m.x, prevX: m.x, done: false });
+    const ty = hit ? BAND_Y[f.aimBand] : Math.random() < 0.5 ? 2.7 : -0.1;
+    this.bullets.push({ mesh, owner: f, dir: f.facing, band: f.aimBand, hit, ty, y0: m.y, x0: m.x, prevX: m.x, done: false });
   }
 
   updateBullets(dt) {
@@ -388,24 +469,25 @@ export class Game {
       const mx = b.mesh.position.x + b.dir * BULLET_SPEED * dt;
       const travelled = Math.abs(mx - b.x0);
       b.mesh.position.x = mx;
-      b.mesh.position.y = THREE.MathUtils.lerp(b.y0, BAND_Y[b.band], Math.min(1, travelled / 1.5));
-      // traînée
+      b.mesh.position.y = THREE.MathUtils.lerp(b.y0, b.ty, Math.min(1, travelled / (b.hit ? 1.5 : 6)));
       if (Math.random() < 0.6) this.gore.sparks.spawn(mx, b.mesh.position.y, 0, 0, 0, 0, 0xffe0a0, 0.6, 0.12);
+      if (b.mesh.position.y <= 0) {
+        // la balle se fiche dans la boue
+        this.gore.sparkBurst(new THREE.Vector3(mx, 0.02, 0), 8);
+        b.done = true;
+        b.mesh.parent?.remove(b.mesh);
+        continue;
+      }
       const target = this.fighters.find((f) => f !== b.owner);
       const crossed = (b.prevX - target.x) * (mx - target.x) <= 0;
       b.prevX = mx;
-      if (crossed && !target.dead && !b.passed) {
+      if (crossed && !b.passed) {
         b.passed = true;
-        let miss = target.invuln;
-        if (b.band === 2 && target.stance === 0) miss = true;
-        if (miss) {
-          sfx.whiz();
-          this.emit('callout', target.invuln ? 'Esquive !' : 'Trop haut !');
-        } else {
+        if (b.hit && !target.dead) {
           b.done = true;
           b.mesh.parent?.remove(b.mesh);
-          this.bulletHit(target, b);
-        }
+          this.strike(target, b.owner, b.band, b.dir, 'pistol');
+        } else sfx.whiz();
       }
       if (Math.abs(mx) > 30) {
         b.done = true;
@@ -413,40 +495,6 @@ export class Game {
       }
     }
     this.bullets = this.bullets.filter((b) => !b.done);
-  }
-
-  bulletHit(t, b) {
-    const dirX = b.dir;
-    if (b.band === 0 && !t.wounded) {
-      // balle dans la jambe : à genoux, mais vivant
-      t.wounded = true;
-      t.stance = 0;
-      t.setState('stagger');
-      sfx.flesh(0.8);
-      const p = new THREE.Vector3();
-      t.parts.legF_l.pivot.getWorldPosition(p);
-      this.gore.explodePart(t.parts.legF_l, 0.15, p, new THREE.Vector3(dirX, 0.2, 0), 4, 2);
-      this.gore.emitter(t.parts.legF_l.pivot, new THREE.Vector3(0, -2 * V, 0), new THREE.Vector3(1, 0, 0), 90, 4, 2);
-      this.gore.bloodBurst(p, new THREE.Vector3(dirX, 0.2, 0), 40, 4, 0.4);
-      this.shake(0.2);
-      this.hitstop = 0.08;
-      this.emit('callout', 'Touché à la jambe');
-      return;
-    }
-    this.kill(t, b.owner, Math.max(1, b.band), dirX, 'pistol');
-  }
-
-  updateGlint() {
-    const aiming = this.fighters.find((f) => f.state === 'aim');
-    if (!aiming) {
-      this.glint.visible = false;
-      return;
-    }
-    aiming.muzzle(this.glint.position);
-    this.glint.position.z += 0.1;
-    this.glint.visible = true;
-    const s = 0.2 + Math.abs(Math.sin(this.time * 30)) * 0.25;
-    this.glint.scale.set(s, s, 1);
   }
 
   updateFlashes(dt) {
