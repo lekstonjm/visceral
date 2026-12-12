@@ -122,7 +122,9 @@ nav button:hover, nav button:focus-visible, .row button:hover { background: #ead
   box-shadow: 0 8px 30px rgba(0,0,0,.5); opacity: 0; transition: opacity .3s, transform .3s; border-left: 4px solid #8a0e0a;
 }
 #tip.on { opacity: 1; transform: translate(-50%, 0); }
-@media (pointer: coarse) { #tip { bottom: auto; top: calc(6vh + 64px); } }
+@media (pointer: coarse) { #tip { bottom: calc(6vh + 8px); max-width: 48vw; font-size: 13px; padding: 7px 12px; } }
+#target { position: absolute; top: calc(6vh + 14px); left: 50%; transform: translateX(-50%); font-variant: small-caps; letter-spacing: .1em; font-size: clamp(15px, 2vw, 22px); color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 12px rgba(0,0,0,.5); opacity: 0; transition: opacity .3s; }
+#target.on { opacity: 1; }
 
 .stamrow { display: flex; gap: 8px; align-items: center; }
 .pr { font-size: 12px; letter-spacing: .12em; font-variant: small-caps; color: #f2e6c8; text-shadow: 0 0 6px rgba(255,240,200,.7); transition: opacity .2s; }

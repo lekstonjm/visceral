@@ -17,8 +17,10 @@ npm run preview
 
 ## Ce qui est en place (prototype jouable)
 
-- **Campagne « Le courrier du matin »** : 5 lettres de demande de réparation (mari trompé,
-  associé floué, bagarre de pub, poète vexé, maître d'armes engagé par tous les autres).
+- **Campagne « Le courrier du matin »** : 9 lettres de demande de réparation — mari trompé,
+  associé floué, bagarre de pub, poète vexé, chef du Savoy humilié, pasteur dont on a vendu l'orgue,
+  frère d'une fiancée éconduite par télégramme, savant dont on a volé le ballon, et enfin le maître
+  d'armes engagé par les veuves et héritiers de tous les autres.
   Chaque lettre fixe l'arme, le nombre de manches et le tempérament de l'adversaire.
   Progression sauvegardée en `localStorage`.
 - **Duel libre** contre l'IA (épée ou pistolets) et **duel à deux** sur le même clavier / deux manettes.
@@ -48,7 +50,7 @@ npm run preview
 - **Silhouettes par adversaire** : colonel corpulent à monocle, épaulettes et moustache en guidon ;
   industriel ventru en chapeau melon ; docker trapu, casquette et barbe ; poète filiforme en
   tuyau de poêle, cheveux longs et écharpe ; maître d'armes en bicorne et cape. Hauts-de-forme
-  cylindriques en demi-voxels, coudes, genoux, épaules et hanches arrondis.
+  cylindriques en demi-voxels, toque de chef, chapeau d'ecclésiastique, lunettes d'aéronaute, coudes, genoux, épaules et hanches arrondis.
 - **Direction artistique** : silhouettes noires en contre-jour, seuls l'acier et le sang
   accrochent la lumière ; ciel crépusculaire, trois plans de silhouettes générés (cathédrale,
   pont basculant, usines en dents de scie, gazomètres, grues, cheminées qui fument),

@@ -67,10 +67,10 @@ export class Game {
   }
 
   on(name, fn) {
-    this.events[name] = fn;
+    (this.events[name] ||= []).push(fn);
   }
   emit(name, ...a) {
-    this.events[name]?.(...a);
+    for (const fn of this.events[name] || []) fn(...a);
   }
 
   /**
@@ -108,7 +108,7 @@ export class Game {
     this.pd = null;
     if (this.cfg.weapon === 'pistol') {
       // les témoins fixent un temps ; chacun compte à l'aveugle
-      this.pd = { phase: 'wait', t: 0, target: Math.round((3 + Math.random() * 5) * 10) / 10, presses: [null, null], beat: 0, seq: [] };
+      this.pd = { phase: 'wait', t: 0, target: 3 + Math.floor(Math.random() * 6), presses: [null, null], beat: 0, seq: [] };
     }
     this.emit('round', this.round, this.score);
     sfx.bell();

@@ -175,6 +175,7 @@ let pistolSummary = '';
 game.on('round', (n) => {
   const w = game.cfg.weapon;
   pistolSummary = '';
+  $('target').classList.remove('on');
   callout(w === 'sword' ? 'En garde' : 'Armez', `Manche ${n}`, false, 1.4);
   renderPips(game.score, game.cfg.rounds);
 });
@@ -182,16 +183,20 @@ game.on('fight', () => {
   callout('Allez !', '', false, 0.7);
   if (game.round === 1) setTimeout(() => tip('start'), 700);
 });
-game.on('announce', (target) =>
-  callout(fmt(target).replace(' s', ' secondes'), 'Les témoins fixent le temps. Au signal, comptez de tête — puis tirez.', false, 2.5),
-);
-game.on('count', () => callout('Comptez', '', false, 0.5));
-game.on('announce', () => { if (game.round === 1) tip('pistol'); });
+const secs = (n) => `${n} seconde${n > 1 ? 's' : ''}`;
+game.on('announce', (target) => {
+  callout(secs(target), 'Les témoins fixent le temps. Au signal, comptez de tête — puis tirez.', false, 2.5);
+  // le temps fixé reste affiché pendant toute la manche
+  $('target').textContent = `Feu à ${secs(target)}`;
+  $('target').classList.add('on');
+  if (game.round === 1) tip('pistol');
+});
+game.on('count', () => callout('Comptez !', '', false, 0.5));
 game.on('pistolResult', (pd, winner) => {
   const [a, b] = game.fighters;
-  pistolSummary = `Attendu ${fmt(pd.target)} — ${a.name} ${fmt(pd.presses[0])} · ${b.name} ${fmt(pd.presses[1])}`;
+  pistolSummary = `Attendu ${pd.target} s — ${a.name} ${fmt(pd.presses[0])} · ${b.name} ${fmt(pd.presses[1])}`;
   if (!winner) callout('Personne ne tire', 'Les témoins exigent de recommencer.', false, 2.2);
-  else callout(fmt(pd.target), pistolSummary, false, 2);
+  else callout(secs(pd.target), pistolSummary, false, 2);
 });
 game.on('callout', (t) => callout(t, '', false, 0.8));
 
@@ -211,13 +216,13 @@ const TIPS = {
   disarmed: () => `Désarmé ! Marchez sur votre épée pour la ramasser.`,
   pistol: () => `Choisissez votre cible (${K.height}). Au signal, comptez de tête et tirez (${K.fire}) quand le temps annoncé est écoulé.`,
 };
-const TIP_KEY = 'reparations.tips';
+const TIP_KEY = 'reparations.tips.v2';
 const tipSeen = JSON.parse(localStorage.getItem(TIP_KEY) || '{}');
 let tipBusy = 0;
 let tipTimer = 0;
 function tip(key, force = false, urgent = false) {
   if (!session || session.type === 'versus') return;
-  if (!force && (tipSeen[key] || 0) >= 3) return;
+  if (!force && (tipSeen[key] || 0) >= 1) return; // chaque conseil une seule fois
   if (performance.now() < tipBusy && !force && !urgent) return;
   tipSeen[key] = (tipSeen[key] || 0) + 1;
   localStorage.setItem(TIP_KEY, JSON.stringify(tipSeen));

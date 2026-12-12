@@ -41,7 +41,7 @@ function disc(v, cx, cz, rx, rz, y, c, filter) {
       if (inEllipse(i, k, cx, cz, rx, rz) && (!filter || filter(i, k))) v.set(i, y, k, c);
 }
 
-function makeHat(kind, accent) {
+function makeHat(kind, accent, goggles = false) {
   const v = new Vox();
   const cx = 1.5, cz = 0;
   if (kind === 'top' || kind === 'stovepipe') {
@@ -65,6 +65,22 @@ function makeHat(kind, accent) {
     // casquette de docker : plate, visière vers l'avant
     for (let y = 0; y <= 2; y++) disc(v, cx + (y === 2 ? 0.6 : 0), cz, y === 2 ? 5 : 4.4, y === 2 ? 4.6 : 4.1, y, SIL);
     v.box(5, 0, -3, 3, 1, 6, SIL);
+  } else if (kind === 'toque') {
+    // toque de chef : seule tache claire dans un monde d'ombres
+    const W = 0xeee6d2;
+    for (let y = 0; y <= 3; y++) disc(v, cx, cz, 4.3, 4, y, W);
+    for (let y = 4; y <= 13; y++) {
+      const r = 4.3 + 1.6 * Math.sin(((y - 4) / 9) * Math.PI);
+      disc(v, cx, cz, r, r * 0.92, y, W);
+    }
+    for (const dx of [-2, 0.5, 3]) disc(v, cx + dx, cz, 2.2, 3.5, 14, W); // plis bouffants
+  } else if (kind === 'clerical') {
+    // chapeau d'ecclésiastique : large bord plat, calotte basse
+    disc(v, cx, cz, 8.5, 7.5, 0, SIL);
+    for (let y = 1; y <= 4; y++) {
+      const r = y === 4 ? 3.4 : 4.2;
+      disc(v, cx, cz, r, r * 0.92, y, SIL);
+    }
   } else if (kind === 'bicorne') {
     // porté « en colonne » : un croissant bien lisible de profil
     for (let i = -9; i <= 10; i++) {
@@ -76,6 +92,11 @@ function makeHat(kind, accent) {
     }
     disc(v, cx, cz, 4.4, 4.2, 0, SIL);
     v.box(1, 5, 2, 2, 2, 1, accent).box(1, 5, -3, 2, 2, 1, accent); // cocardes
+  }
+  if (goggles) {
+    // lunettes d'aéronaute sur le ruban
+    v.box(3, 3, -4, 3, 3, 1, 0x9a7c40).box(3, 3, 3, 3, 3, 1, 0x9a7c40);
+    v.box(-2, 3, -4, 5, 1, 1, 0x3a2a18).box(-2, 3, 3, 5, 1, 1, 0x3a2a18);
   }
   return v;
 }
@@ -157,6 +178,7 @@ function buildBody(accent, weapon, look = {}) {
   }
   if (look.scarf) v.box(-3, 8, -2, 5, 1, 4, accent).box(-4, 4, -1, 1, 5, 2, accent).set(-5, 4, 0, accent);
   if (look.flower) v.set(3, 6, 1, 0xb01818).set(3, 6, 0, 0xb01818);
+  if (look.collar) v.box(-1, 8, -2, 4, 1, 4, 0xeee6d2);
   const torso = mk('torso', v, hips, [0, 0, 0]);
 
   // --- tête (demi-voxels pour le profil)
@@ -171,7 +193,7 @@ function buildBody(accent, weapon, look = {}) {
   }
 
   // --- couvre-chef
-  mk('hat', makeHat(look.hat || 'top', accent), head.pivot, [0, 8 * H, 0], { size: H });
+  mk('hat', makeHat(look.hat || 'top', accent, look.goggles), head.pivot, [0, 8 * H, 0], { size: H });
 
   // --- queue-de-pie (absente sur une veste courte)
   v = new Vox();
