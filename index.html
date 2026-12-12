@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#1a0805" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="Duels d'honneur au début du XXe siècle, en ombres chinoises et en voxels." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <title>Réparations — duels d'honneur, Londres 1903</title>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="fx">
+      <div class="vignette"></div>
+      <canvas id="grain"></canvas>
+      <div id="redflash"></div>
+      <div class="bars top"></div>
+      <div class="bars bottom"></div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="side left"><span class="nm" id="n1"></span><span class="pips" id="s1"></span></div>
+      <div class="side right"><span class="pips" id="s2"></span><span class="nm" id="n2"></span></div>
+      <div id="callout"></div>
+      <div id="sub"></div>
+      <div id="hint"></div>
+    </div>
+
+    <!-- Écran titre -->
+    <section id="title" class="screen">
+      <div class="title-card">
+        <p class="over">Londres, 1903</p>
+        <h1>Réparations</h1>
+        <p class="tag">Duels d'honneur à l'épée et au pistolet</p>
+        <nav>
+          <button data-act="campaign">Le courrier du matin</button>
+          <button data-act="free-sword">Duel libre — épée</button>
+          <button data-act="free-pistol">Duel libre — pistolets</button>
+          <button data-act="versus">Duel à deux (même clavier / manettes)</button>
+          <button data-act="help">Règles &amp; commandes</button>
+          <button data-act="install" id="installBtn" class="hidden">Installer le jeu</button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- Lettre -->
+    <section id="letter" class="screen hidden">
+      <article class="paper">
+        <div class="seal" id="lSeal">P</div>
+        <p class="place" id="lPlace"></p>
+        <h2 id="lTitle"></h2>
+        <div class="body" id="lBody"></div>
+        <p class="sign" id="lFrom"></p>
+        <p class="ps" id="lPs"></p>
+        <div class="row">
+          <button data-act="back">Brûler la lettre</button>
+          <button data-act="accept" class="primary" id="lAccept">Accepter</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- Fin de duel -->
+    <section id="result" class="screen hidden">
+      <article class="paper small">
+        <h2 id="rTitle"></h2>
+        <div class="body" id="rBody"></div>
+        <div class="row" id="rRow"></div>
+      </article>
+    </section>
+
+    <!-- Aide -->
+    <section id="help" class="screen hidden">
+      <article class="paper">
+        <h2>Le code du duel</h2>
+        <div class="body">
+          <p><b>Trois hauteurs</b> : haute, moyenne, basse. Votre arme se tient à l'une d'elles.</p>
+          <p><b>À l'épée</b> — une attaque est arrêtée si l'adversaire garde à la <em>même hauteur</em>. Changez de ligne pour trouver l'ouverture. Une seule touche suffit : tête, ventre ou jambe, tout se paie.<br/>
+          Venir poser sa lame sur celle de l'autre au contact la lui <b>fait sauter des mains</b>. Une parade au bon moment déséquilibre ; une parade <em>parfaite</em> à la bonne hauteur désarme. Désarmé, ramassez votre épée en marchant dessus — ou boxez.</p>
+          <p><b>Au pistolet</b> — une balle, puis un long rechargement. La balle part à votre hauteur : haute (tête), moyenne (cœur), basse (jambe, blesse seulement). Accroupi, on évite les balles hautes, mais on ne vise que bas. L'esquive vous jette de côté un instant. L'éclat sur le canon trahit le tireur.</p>
+          <table>
+            <tr><th></th><th>Solo</th><th>J1</th><th>J2</th></tr>
+            <tr><td>Avancer / reculer</td><td>Q D · A D · ← →</td><td>Q D (A D)</td><td>← →</td></tr>
+            <tr><td>Hauteur</td><td>Z S · W S · ↑ ↓</td><td>Z S (W S)</td><td>↑ ↓</td></tr>
+            <tr><td>Attaquer / tirer</td><td>J · Espace</td><td>F</td><td>K · Pavé 1</td></tr>
+            <tr><td>Parer / esquiver</td><td>K · Maj</td><td>G</td><td>L · Pavé 2</td></tr>
+          </table>
+          <p class="note">Manettes : croix ou stick, A attaque, B parade. Sur mobile, des boutons apparaissent à l'écran. Échap : retour au menu.</p>
+        </div>
+        <div class="row"><button data-act="back">Compris</button></div>
+      </article>
+    </section>
+
+    <!-- Commandes tactiles -->
+    <div id="touch" class="hidden">
+      <div class="pad left">
+        <button data-k="TouchLeft">◀</button>
+        <div class="col"><button data-k="TouchUp">▲</button><button data-k="TouchDown">▼</button></div>
+        <button data-k="TouchRight">▶</button>
+      </div>
+      <div class="pad right">
+        <button data-k="TouchParry" class="parry">Parer</button>
+        <button data-k="TouchAttack" class="attack">Fendre</button>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

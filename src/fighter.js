@@ -1,0 +1,607 @@
+import * as THREE from 'three';
+import { V, Vox, Part, MAT } from './voxel.js';
+import { sfx } from './audio.js';
+
+export const SIL = 0x1b1410; // l'ombre chinoise
+const SIL2 = 0x241a14; // redingote légèrement plus claire que le pantalon
+const STEEL = 0xd8cfbd;
+const BRASS = 0x6a5530;
+
+export const BAND_NAMES = ['bas', 'milieu', 'haut'];
+
+// Timings (secondes)
+export const T = {
+  sword: { wind: 0.09, act: 0.11, rec: 0.27, parry: 0.42, parryWin: 0.2, perfect: 0.09, stagger: 0.6, recoil: 0.28 },
+  pistol: { aim: 0.5, reload: 1.9, dodge: 0.46, dodgeCd: 1.0, recoil: 0.25 },
+};
+
+const lerp = (a, b, k) => a + (b - a) * k;
+const interp3 = (arr, s) => (s <= 1 ? lerp(arr[0], arr[1], s) : lerp(arr[1], arr[2], s - 1));
+
+/** IK deux segments dans le plan du profil. Angles « absolus » : direction = (sin a, -cos a). */
+function ik2(dx, dy, L1, L2, bendSign) {
+  let d = Math.hypot(dx, dy);
+  d = Math.min(Math.max(d, Math.abs(L1 - L2) + 0.01), L1 + L2 - 0.001);
+  const base = Math.atan2(dx, -dy);
+  const a = Math.acos(THREE.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+  const b = Math.acos(THREE.MathUtils.clamp((L2 * L2 + d * d - L1 * L1) / (2 * L2 * d), -1, 1));
+  return [base + bendSign * a, base - bendSign * b];
+}
+
+function buildBody(accent, weapon) {
+  const root = new THREE.Group();
+  const hips = new THREE.Group();
+  root.add(hips);
+  const parts = {};
+  const mk = (name, vox, parent, pos, opts) => {
+    const p = new Part(name, vox.list, opts);
+    p.pivot.position.set(pos[0], pos[1], pos[2]);
+    parent.add(p.pivot);
+    parts[name] = p;
+    return p;
+  };
+
+  // --- buste en redingote
+  let v = new Vox();
+  v.box(-2, 0, -2, 5, 8, 4, SIL2);
+  v.box(-2, 6, -3, 5, 2, 6, SIL2); // épaules
+  v.box(-3, -2, -3, 6, 3, 6, SIL2); // pans de la veste sur les hanches
+  v.box(-1, 8, -1, 3, 2, 2, SIL); // cou
+  v.box(2, 6, -1, 1, 2, 2, accent); // cravate / plastron
+  v.box(3, 3, -1, 1, 3, 2, SIL2); // poitrine bombée
+  const torso = mk('torso', v, hips, [0, 0, 0]);
+
+  // --- tête + favoris + moustache
+  v = new Vox();
+  v.box(-1, 0, -2, 4, 4, 4, SIL);
+  v.set(3, 2, -1, SIL).set(3, 2, 0, SIL); // nez
+  v.box(3, 1, -1, 1, 1, 2, SIL); // moustache
+  v.set(4, 1, -1, SIL).set(4, 1, 0, SIL);
+  v.box(-2, 1, -1, 1, 3, 2, SIL); // nuque / cheveux
+  const head = mk('head', v, torso.pivot, [0, 10 * V, 0]);
+
+  // --- haut-de-forme
+  v = new Vox();
+  v.box(-2, 0, -3, 7, 1, 6, SIL);
+  v.box(-1, 1, -2, 5, 1, 4, accent); // ruban
+  v.box(-1, 2, -2, 5, 4, 4, SIL);
+  v.box(-2, 5, -2, 1, 1, 4, SIL); // légère cloche
+  v.box(4, 5, -2, 1, 1, 4, SIL);
+  mk('hat', v, head.pivot, [0, 4 * V, 0]);
+
+  // --- queue-de-pie
+  v = new Vox();
+  v.box(-1, -9, -2, 2, 9, 4, SIL2);
+  v.clear(-1, -9, -1, 1, 1, 2);
+  mk('tails', v, hips, [-2 * V, 0, 0]);
+
+  // --- jambes
+  const leg = (side, z) => {
+    let t = new Vox();
+    t.box(-1, -7, -1, 2, 7, 2, SIL);
+    const u = mk(`leg${side}_u`, t, hips, [0.5 * V, 0, z]);
+    t = new Vox();
+    t.box(-1, -7, -1, 2, 7, 2, SIL);
+    t.box(-1, -8, -1, 4, 1, 2, SIL); // bottine
+    t.set(3, -8, -1, SIL);
+    mk(`leg${side}_l`, t, u.pivot, [0, -7 * V, 0]);
+  };
+  leg('F', 1.2 * V);
+  leg('B', -1.2 * V);
+
+  // --- bras
+  const arm = (side, z) => {
+    let t = new Vox();
+    t.box(-1, -5, -1, 2, 5, 2, SIL2);
+    const u = mk(`arm${side}_u`, t, torso.pivot, [0.5 * V, 8 * V, z]);
+    t = new Vox();
+    t.box(-1, -4, -1, 2, 4, 2, SIL2);
+    t.box(-1, -4, -1, 2, 1, 2, 0xb8ae98); // manchette
+    const l = mk(`arm${side}_l`, t, u.pivot, [0, -5 * V, 0]);
+    t = new Vox();
+    t.box(-1, -2, -1, 2, 2, 2, SIL);
+    return mk(`hand${side}`, t, l.pivot, [0, -4 * V, 0]);
+  };
+  const handF = arm('F', 4 * V);
+  arm('B', -4 * V);
+
+  // --- arme
+  makeWeapon(weapon, handF.pivot, parts);
+
+  return { root, hips, parts };
+}
+
+export function makeWeapon(type, handPivot, parts) {
+  const h = V / 2;
+  const v = new Vox();
+  const blade = new Vox();
+  if (type === 'sword') {
+    v.box(-1, 1, -1, 2, 3, 2, SIL); // pommeau / fusée
+    v.box(-3, -2, -3, 6, 1, 6, BRASS); // coquille
+    v.box(-4, -1, -1, 8, 1, 2, SIL); // quillons
+    blade.box(0, -34, 0, 1, 32, 1, STEEL);
+    blade.box(-1, -6, 0, 3, 4, 1, STEEL); // talon de lame
+  } else {
+    v.box(-5, -2, -1, 5, 2, 2, SIL); // crosse
+    v.box(-6, -1, -1, 1, 3, 2, SIL);
+    v.box(-1, -3, -1, 2, 2, 2, BRASS); // pontet
+    blade.box(-1, -12, -1, 2, 10, 2, STEEL); // canon
+    blade.box(0, -12, -1, 1, 1, 2, STEEL);
+  }
+  const p = new Part('weapon', v.list, { size: h });
+  const bm = new THREE.Mesh(new Part('blade', blade.list, { size: h, material: MAT.steel }).mesh.geometry, MAT.steel);
+  p.pivot.add(bm);
+  p.blade = bm;
+  p.pivot.position.set(0, -1 * V, 0);
+  handPivot.add(p.pivot);
+  parts.weapon = p;
+  return p;
+}
+
+export class Fighter {
+  constructor(game, { name, accent, weapon, side }) {
+    this.game = game;
+    this.name = name;
+    this.accent = accent;
+    this.weapon = weapon;
+    this.side = side;
+    this.root = null;
+  }
+
+  reset(x, facing) {
+    if (this.root) this.root.parent?.remove(this.root);
+    const { root, hips, parts } = buildBody(this.accent, this.weapon);
+    this.root = root;
+    this.hips = hips;
+    this.parts = parts;
+    this.game.scene.add(root);
+    this.x = x;
+    this.z = 0;
+    this.vx = 0;
+    this.facing = facing;
+    this.stance = 1;
+    this.st = 1; // stance lissée
+    this.state = 'idle';
+    this.t = 0;
+    this.armed = true;
+    this.loaded = true;
+    this.reload = 0;
+    this.dodgeCd = 0;
+    this.invuln = false;
+    this.wounded = false;
+    this.dead = false;
+    this.hitDone = false;
+    this.stanceChanged = false;
+    this.walkPhase = 0;
+    this.stepAcc = 0;
+    this.knock = 0;
+    this.aimBand = 1;
+    this.deathT = 0;
+    this.fallAng = 0;
+    this.fallVel = 0;
+    this.p = null; // pose courante
+    this.applyPose(1);
+  }
+
+  get T() {
+    return T[this.weapon];
+  }
+
+  setState(s) {
+    this.state = s;
+    this.t = 0;
+    this.hitDone = false;
+  }
+
+  /** phase d'attaque à l'épée */
+  phase() {
+    if (this.state !== 'attack') return null;
+    const k = this.T;
+    if (this.t < k.wind) return 'wind';
+    if (this.t < k.wind + k.act) return 'active';
+    return 'rec';
+  }
+
+  canAct() {
+    return this.state === 'idle' && !this.dead;
+  }
+
+  update(dt, inp, opp) {
+    this.stanceChanged = false;
+    if (this.dead) {
+      this.updateDeath(dt);
+      this.applyPose(dt);
+      return;
+    }
+    this.t += dt;
+    if (!opp.dead) this.facing = Math.sign(opp.x - this.x) || this.facing;
+
+    // hauteur de garde
+    const prev = this.stance;
+    if (this.state !== 'attack' && this.state !== 'stagger' && this.state !== 'aim') {
+      if (inp.up) this.stance = Math.min(2, this.stance + 1);
+      if (inp.down) this.stance = Math.max(0, this.stance - 1);
+    }
+    if (this.wounded) this.stance = 0;
+    if (prev !== this.stance) {
+      this.stanceChanged = true;
+      if (this.weapon === 'sword' && this.armed) sfx.swish();
+    }
+
+    if (this.weapon === 'sword') this.updateSword(dt, inp);
+    else this.updatePistol(dt, inp);
+
+    // recul / projection
+    this.x += this.knock * dt;
+    this.knock *= Math.exp(-8 * dt);
+
+    this.applyPose(dt);
+  }
+
+  move(dt, dir, speed) {
+    const back = dir !== 0 && Math.sign(dir) !== this.facing;
+    const target = dir * speed * (back ? 0.8 : 1);
+    this.vx = lerp(this.vx, target, 1 - Math.exp(-14 * dt));
+    this.x += this.vx * dt;
+    if (Math.abs(this.vx) > 0.2) {
+      this.walkPhase += dt * Math.abs(this.vx) * 6.5 * (back ? -1 : 1) * Math.sign(this.vx) * this.facing;
+      this.stepAcc += dt * Math.abs(this.vx);
+      if (this.stepAcc > 0.55) {
+        this.stepAcc = 0;
+        sfx.step();
+      }
+    }
+  }
+
+  updateSword(dt, inp) {
+    const k = this.T;
+    switch (this.state) {
+      case 'idle':
+        this.move(dt, inp.move, 2.5);
+        if (inp.attack) {
+          this.setState('attack');
+          sfx.swish();
+        } else if (inp.parry && this.armed) {
+          this.setState('parry');
+          sfx.swish();
+        }
+        break;
+      case 'attack': {
+        const ph = this.phase();
+        this.move(dt, 0, 0);
+        if (ph === 'active') this.x += this.facing * 2.2 * dt;
+        if (this.t > k.wind + k.act + k.rec) this.setState('idle');
+        break;
+      }
+      case 'parry':
+        this.move(dt, 0, 0);
+        if (this.t > k.parry) this.setState('idle');
+        break;
+      case 'stagger':
+        this.move(dt, 0, 0);
+        if (this.t > k.stagger) this.setState('idle');
+        break;
+      case 'recoil':
+        this.move(dt, 0, 0);
+        if (this.t > k.recoil) this.setState('idle');
+        break;
+    }
+  }
+
+  updatePistol(dt, inp) {
+    const k = this.T;
+    this.dodgeCd -= dt;
+    if (!this.loaded) {
+      this.reload -= dt;
+      if (this.reload <= 0) {
+        this.loaded = true;
+        sfx.click();
+      }
+    }
+    this.invuln = false;
+    switch (this.state) {
+      case 'idle': {
+        const sp = this.wounded ? 0.5 : this.stance === 0 ? 0.8 : 1.5;
+        this.move(dt, inp.move, this.loaded ? sp : sp * 1.15);
+        if (inp.attack && this.loaded) {
+          this.setState('aim');
+          this.aimBand = this.stance;
+          sfx.click();
+        } else if (inp.parry && !this.wounded && this.dodgeCd <= 0) {
+          this.setState('dodge');
+          sfx.swish();
+        }
+        break;
+      }
+      case 'aim':
+        this.move(dt, 0, 0);
+        if (this.t >= k.aim) {
+          this.game.fire(this);
+          this.loaded = false;
+          this.reload = k.reload;
+          this.setState('recoil');
+        }
+        break;
+      case 'recoil':
+        this.move(dt, 0, 0);
+        if (this.t > k.recoil) this.setState('idle');
+        break;
+      case 'dodge': {
+        this.move(dt, 0, 0);
+        const u = this.t / k.dodge;
+        this.z = -Math.sin(Math.min(1, u) * Math.PI) * 0.9;
+        this.invuln = this.t > 0.04 && this.t < k.dodge - 0.06;
+        if (this.t > k.dodge) {
+          this.z = 0;
+          this.dodgeCd = k.dodgeCd;
+          this.setState('idle');
+        }
+        break;
+      }
+      case 'stagger':
+        this.move(dt, 0, 0);
+        if (this.t > 0.5) this.setState('idle');
+        break;
+    }
+  }
+
+  // ---------------------------------------------------------------- pose
+  targets() {
+    const s = this.st;
+    const tg = {
+      hx: 0, hy: 0.97, lean: 0.12, gx: 0.42, gy: 1.15, blade: Math.PI / 2,
+      fx: 0.33, bx: -0.33, fl: 0, bl: 0, backU: -2.3, backL: -1.3, tails: 0.15, k: 14,
+    };
+    const walk = Math.abs(this.vx) > 0.2;
+    if (walk) {
+      tg.fx += Math.sin(this.walkPhase) * 0.1;
+      tg.bx += Math.sin(this.walkPhase + Math.PI) * 0.1;
+      tg.fl = Math.max(0, Math.cos(this.walkPhase)) * 0.07;
+      tg.bl = Math.max(0, -Math.cos(this.walkPhase)) * 0.07;
+      tg.tails = 0.35 + Math.abs(this.vx) * 0.15;
+    }
+
+    if (this.weapon === 'sword') {
+      tg.hy = interp3([0.84, 0.92, 0.97], s);
+      tg.gy = interp3([0.7, 1.15, 1.56], s);
+      tg.blade = Math.PI / 2 + interp3([0.2, 0.0, -0.14], s);
+      if (!this.armed) {
+        tg.gx = 0.32; tg.gy = 1.28; tg.blade = Math.PI / 2 + 0.8;
+        tg.backU = 1.0; tg.backL = 1.4;
+      }
+      const k = this.T;
+      if (this.state === 'attack') {
+        let L;
+        if (this.t < k.wind) L = -0.35 * (this.t / k.wind);
+        else if (this.t < k.wind + k.act) L = 1;
+        else L = 1 - (this.t - k.wind - k.act) / k.rec;
+        const Lp = Math.max(0, L);
+        tg.gx += (this.armed ? 0.45 : 0.35) * L;
+        tg.hx = 0.2 * Lp;
+        tg.lean += 0.25 * Lp;
+        tg.fx += 0.45 * Lp;
+        tg.tails = 0.2 + 0.8 * Lp;
+        tg.backU = lerp(tg.backU, -1.2, Lp);
+        tg.k = 40;
+      } else if (this.state === 'parry') {
+        tg.gx = 0.3;
+        tg.gy += 0.08;
+        tg.blade = Math.PI / 2 + 0.95;
+        tg.k = 45;
+      } else if (this.state === 'stagger') {
+        tg.gx = 0.02; tg.gy = 1.45; tg.blade = 2.5; tg.lean = -0.2; tg.hx = -0.12; tg.k = 20;
+      } else if (this.state === 'recoil') {
+        tg.gx = 0.25; tg.lean = -0.05; tg.k = 25;
+      }
+    } else {
+      // pistolet : de profil, comme au pré
+      tg.fx = 0.16; tg.bx = -0.16; tg.lean = 0.02; tg.tails = 0.1;
+      tg.backU = -0.25; tg.backL = 1.7;
+      const crouch = Math.max(0, 1 - s);
+      tg.hy = lerp(0.99, 0.62, crouch);
+      tg.fx = lerp(0.16, 0.34, crouch);
+      tg.bx = lerp(-0.16, -0.32, crouch);
+      tg.lean = lerp(0.02, 0.3, crouch);
+      if (walk) {
+        tg.fx += Math.sin(this.walkPhase) * 0.1;
+        tg.bx += Math.sin(this.walkPhase + Math.PI) * 0.1;
+      }
+      tg.gx = 0.16; tg.gy = tg.hy + 0.02; tg.blade = 0.35;
+      if (this.state === 'aim' || this.state === 'recoil') {
+        const sh = tg.hy + 0.56;
+        tg.gx = 0.64;
+        tg.gy = sh - 0.04;
+        tg.blade = Math.PI / 2 + [-0.32, -0.03, 0.12][this.aimBand];
+        if (this.state === 'recoil') {
+          tg.blade += 0.8 * Math.max(0, 1 - this.t / 0.15);
+          tg.gx -= 0.1;
+        }
+        tg.k = this.state === 'aim' ? 22 : 30;
+      } else if (!this.loaded) {
+        // rechargement : le canon pointe vers le ciel
+        tg.gx = 0.25; tg.gy = tg.hy + 0.35; tg.blade = Math.PI - 0.2;
+        tg.backU = 0.7; tg.backL = 1.6;
+      }
+      if (this.state === 'dodge') {
+        tg.lean = -0.25; tg.hy -= 0.15;
+      }
+      if (this.state === 'stagger') tg.lean = -0.3;
+    }
+    return tg;
+  }
+
+  applyPose(dt) {
+    this.st = lerp(this.st, this.stance, 1 - Math.exp(-18 * dt));
+    let tg;
+    if (this.dead) tg = this.deathTargets();
+    else tg = this.targets();
+    if (!this.p) this.p = { ...tg };
+    const a = 1 - Math.exp(-tg.k * dt);
+    for (const key in tg) if (key !== 'k') this.p[key] = lerp(this.p[key], tg[key], a);
+    const p = this.p;
+    const P = this.parts;
+
+    this.root.position.set(this.x, this.dead ? this.deadLift : 0, this.z);
+    this.root.rotation.set(0, this.facing > 0 ? 0 : Math.PI, this.dead ? this.fallAng : 0);
+    this.hips.position.set(p.hx, p.hy, 0);
+    P.torso.pivot.rotation.z = -p.lean;
+    if (P.head.pivot.parent === P.torso.pivot) P.head.pivot.rotation.z = p.lean * 0.7;
+    if (P.tails.pivot.parent === this.hips) P.tails.pivot.rotation.z = -p.tails + Math.sin(this.game.time * 7 + this.side) * 0.04;
+
+    // bras armé (IK)
+    const tr = -p.lean;
+    const sx = 0.5 * V, sy = 8 * V;
+    const shx = p.hx + sx * Math.cos(tr) - sy * Math.sin(tr);
+    const shy = p.hy + sx * Math.sin(tr) + sy * Math.cos(tr);
+    const [A1, A2] = ik2(p.gx - shx, p.gy - shy, 5 * V, 5 * V, -1);
+    if (P.armF_u.pivot.parent === P.torso.pivot) {
+      P.armF_u.pivot.rotation.z = A1 - tr;
+      P.armF_l.pivot.rotation.z = A2 - A1;
+      P.handF.pivot.rotation.z = p.blade - A2;
+    }
+    P.armB_u.pivot.rotation.z = p.backU;
+    P.armB_l.pivot.rotation.z = p.backL;
+
+    // jambes (IK), genoux vers l'avant
+    const leg = (side, fx, lift) => {
+      const u = P[`leg${side}_u`], l = P[`leg${side}_l`];
+      if (u.pivot.parent !== this.hips) return;
+      const hx = p.hx + 0.5 * V, hy = p.hy;
+      const [B1, B2] = ik2(fx - hx, 0.075 + lift - hy, 7 * V, 7 * V, 1);
+      u.pivot.rotation.z = B1;
+      if (l.pivot.parent === u.pivot) l.pivot.rotation.z = B2 - B1;
+    };
+    leg('F', p.fx, p.fl);
+    leg('B', p.bx, p.bl);
+  }
+
+  // ---------------------------------------------------------------- mort
+  /** fallDir : direction monde de la chute */
+  die(band, dirX, cause) {
+    if (this.dead) return;
+    this.dead = true;
+    this.state = 'dead';
+    this.invuln = false;
+    this.deathT = 0;
+    this.fallAng = 0;
+    this.fallVel = 0;
+    this.deadLift = 0;
+    this.fallSign = dirX === -this.facing ? 1 : -1; // + = en arrière
+    this.z = 0;
+    const g = this.game.gore;
+    const P = this.parts;
+    const dir = new THREE.Vector3(dirX, 0.15, 0);
+    this.root.updateMatrixWorld(true);
+    const wp = new THREE.Vector3();
+    sfx.flesh(1.2);
+
+    if (band === 2) {
+      // tête
+      const neck = new THREE.Vector3(0.5 * V, 10 * V, 0);
+      wp.copy(neck).applyMatrix4(P.torso.mesh.matrixWorld);
+      g.bloodBurst(wp, new THREE.Vector3(dirX * 0.6, 0.8, 0), 90, 5, 0.5);
+      if (cause === 'sword') {
+        const hatChunk = g.detach(P.hat.pivot, new THREE.Vector3(dirX * 1.2 + Math.random() - 0.5, 6.5, (Math.random() - 0.5) * 2), new THREE.Vector3(Math.random() * 4, Math.random() * 4, (Math.random() - 0.5) * 18));
+        hatChunk.isHat = true;
+        g.detach(P.head.pivot, new THREE.Vector3(dirX * 2.6, 4.2, (Math.random() - 0.5) * 1.5), new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, -dirX * (10 + Math.random() * 8)),
+          { lp: new THREE.Vector3(0.5 * V, 0, 0), rate: 45, dur: 4 });
+      } else {
+        g.detach(P.hat.pivot, new THREE.Vector3(dirX * 2.5, 7.5, (Math.random() - 0.5) * 2), new THREE.Vector3(Math.random() * 6, Math.random() * 6, -dirX * 22));
+        g.explodePart(P.head, 1, null, new THREE.Vector3(dirX, 0.3, 0), 7, 3);
+      }
+      g.emitter(P.torso.pivot, neck, new THREE.Vector3(0.15, 1, 0), 280, 4, 5);
+    } else if (band === 1) {
+      const y = cause === 'sword' ? 4 * V : 5 * V;
+      const hit = new THREE.Vector3((cause === 'sword' ? 3 : -2) * V, y, 0).applyMatrix4(P.torso.mesh.matrixWorld);
+      g.explodePart(P.torso, cause === 'sword' ? 0.3 : 0.22, hit, dir, cause === 'sword' ? 4.5 : 7, 2.5);
+      g.bloodBurst(hit, dir, 120, 6, 0.45);
+      g.emitter(P.torso.pivot, new THREE.Vector3(2 * V, y, 0), new THREE.Vector3(1, 0.3, 0), 200, 3, 3.5);
+      if (cause === 'pistol') g.emitter(P.torso.pivot, new THREE.Vector3(-2 * V, y, 0), new THREE.Vector3(-1, 0.2, 0), 160, 3, 4);
+      // le bras de devant pend
+      if (Math.random() < 0.5 && cause === 'sword') {
+        g.detach(P.armB_u.pivot, new THREE.Vector3(dirX * 2, 3, 1.5), new THREE.Vector3(3, 2, 12), { lp: new THREE.Vector3(), rate: 30, dur: 3 });
+        g.emitter(P.torso.pivot, new THREE.Vector3(0.5 * V, 8 * V, -4 * V), new THREE.Vector3(0, 0.3, -1), 120, 2.5, 3);
+      }
+    } else {
+      // jambe tranchée
+      const knee = new THREE.Vector3(0, -7 * V, 0);
+      wp.copy(knee).applyMatrix4(P.legF_u.mesh.matrixWorld);
+      g.bloodBurst(wp, dir, 70, 4, 0.6);
+      g.detach(P.legF_l.pivot, new THREE.Vector3(dirX * 2.4, 3, 0.4), new THREE.Vector3(0, 0, -dirX * 14), { lp: new THREE.Vector3(0, 0, 0), rate: 50, dur: 3 });
+      g.emitter(P.legF_u.pivot, knee, new THREE.Vector3(0.3, -1, 0), 220, 3.5, 3.5);
+      g.explodePart(P.legF_u, 0.2, wp, dir, 3, 2);
+    }
+  }
+
+  deathTargets() {
+    const p = this.p;
+    return {
+      hx: 0, hy: this.deathT < 0.3 ? 0.62 : 0.5, lean: this.fallSign > 0 ? -0.3 : 0.5,
+      gx: 0.2, gy: 0.9, blade: 0.2, fx: 0.35, bx: -0.2, fl: 0, bl: 0,
+      backU: -0.6, backL: 0.4, tails: 0.6, k: 8,
+    };
+  }
+
+  updateDeath(dt) {
+    this.deathT += dt;
+    if (this.deathT > 0.28 && this.fallAng * this.fallSign < 1.45) {
+      this.fallVel += 9 * dt;
+      this.fallAng += this.fallSign * this.fallVel * dt;
+      this.deadLift = Math.min(0.13, Math.abs(this.fallAng) * 0.09);
+      if (Math.abs(this.fallAng) >= 1.45) {
+        this.fallAng = this.fallSign * 1.45;
+        sfx.thud();
+        this.game.shake(0.12);
+        const wp = new THREE.Vector3();
+        this.parts.torso.pivot.getWorldPosition(wp);
+        wp.y = 0.1;
+        this.game.gore.bloodBurst(wp, new THREE.Vector3(0, 0.6, 0), 30, 2, 0.9);
+      }
+    }
+  }
+
+  /** acharnement sur le cadavre */
+  overkill(band, dirX) {
+    const P = this.parts;
+    const order = band === 2 ? ['head', 'torso', 'armB_u', 'armF_u'] : band === 1 ? ['torso', 'armF_u', 'armF_l', 'tails'] : ['legB_u', 'legB_l', 'legF_u', 'tails', 'torso'];
+    const g = this.game.gore;
+    for (const name of order) {
+      const part = P[name];
+      if (part && part.voxels.length > 3 && part.pivot.parent) {
+        g.explodePart(part, 0.45, null, new THREE.Vector3(dirX, 0.6, 0), 4, 2.5);
+        sfx.crunch();
+        sfx.flesh(0.6);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** coup reçu à l'épée sans être tué (poing) */
+  stagger(dirX, power = 3) {
+    this.setState('stagger');
+    this.knock = dirX * power;
+  }
+
+  /** l'arme lui est arrachée */
+  disarm(dirX) {
+    if (!this.armed) return null;
+    this.armed = false;
+    const w = this.parts.weapon;
+    return w;
+  }
+
+  /** points monde utiles */
+  bladeTip(out) {
+    const w = this.parts.weapon;
+    out.set(0, -34 * (V / 2), 0);
+    w.pivot.updateWorldMatrix(true, false);
+    return out.applyMatrix4(w.pivot.matrixWorld);
+  }
+  muzzle(out) {
+    const w = this.parts.weapon;
+    out.set(0, -12 * (V / 2), 0);
+    w.pivot.updateWorldMatrix(true, false);
+    return out.applyMatrix4(w.pivot.matrixWorld);
+  }
+}
